@@ -3,8 +3,10 @@
 ![EP-133 K.O. II Manager](assets/screenshot-main.png)
 
 <p align="center">
-  <a href="https://gedikberk.github.io/ep133-ko2-manager/"><img src="https://img.shields.io/badge/-OPEN_WEB_APP-ff4800?style=flat-square" height="32" alt="Open Web App" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/-MIT_License-747578?style=flat-square" height="32" alt="MIT License" /></a>
+  <a href="https://gedikberk.github.io/ep133-ko2-manager/"><img src="https://img.shields.io/badge/-OPEN_WEB_APP-ff4800?style=for-the-badge" alt="Open Web App" /></a>
+</p>
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/-MIT_License-747578?style=flat-square" alt="MIT License" /></a>
 </p>
 
 A free, open-source backup, restore, and sample storage manager for the **Teenage Engineering EP-133 K.O. II** (64 MB & 128 MB).
