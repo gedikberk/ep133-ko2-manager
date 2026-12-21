@@ -1,6 +1,6 @@
-# EP-133 K.O. II Local Manager
+# EP-133 K.O. II Manager
 
-![EP-133 K.O. II Local Manager](assets/screenshot-main.png)
+![EP-133 K.O. II Manager](assets/screenshot-main.png)
 
 <p align="center">
   <a href="https://gedikberk.github.io/ep133-ko2-manager/"><img src="https://img.shields.io/badge/OPEN_WEB_APP-GitHub_Pages-ff4800?style=flat-square" height="24" alt="Open Web App" /></a>

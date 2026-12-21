@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EP-133 K.O. II Local Manager</title>
+  <title>EP-133 K.O. II Manager</title>
   <meta name="description" content="Free open-source backup, restore, and sample storage manager for the Teenage Engineering EP-133 K.O. II. Works directly in Chrome/Edge via WebMIDI or locally." />
-  <meta property="og:title" content="EP-133 K.O. II Local Manager" />
+  <meta property="og:title" content="EP-133 K.O. II Manager" />
   <meta property="og:description" content="Free open-source backup, restore, and sample storage manager for the Teenage Engineering EP-133 K.O. II." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://gedikberk.github.io/ep133-ko2-manager/" />
@@ -1126,7 +1126,7 @@
 </head>
 <body>
   <div class="corner-note mono">
-    <div>Unofficial local tool for EP-133.</div>
+    <div>Unofficial tool for EP-133.</div>
     <div>Not affiliated with Teenage Engineering.</div>
     <a href="https://www.berkgedik.com" target="_blank" rel="noopener noreferrer">berkgedik.com</a>
   </div>
@@ -2011,7 +2011,7 @@
         wasConnected = true;
         cable.classList.add('plugged');
         led.className = 'led-dot on';
-        label.textContent = `OS ${d.firmware || '2.0.5'}`;
+        label.textContent = d.firmware ? `OS ${d.firmware}` : 'USB-MIDI';
         bigNum.classList.remove('dim');
         if (d.capacity_mb) {
           bigNum.textContent = String(Math.round(d.used_mb));

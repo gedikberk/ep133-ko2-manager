@@ -223,6 +223,7 @@
       this.rootDirHandle = null;
       this.cancelRequested = false;
       this.cachedSamples = [];
+      this.metaCache = new Map();
       this.state = {
         running: false,
         active_job: null,
@@ -401,7 +402,7 @@
         const nul = payload.indexOf(0, 2);
         const chunk = payload.subarray(2, nul === -1 ? payload.length : nul);
         text += dec.decode(chunk);
-        if (payload[payload.length - 1] === 0) break;
+        if (nul !== -1 || payload[payload.length - 1] === 0) break;
         page++;
       }
       if (!text) return {};
@@ -510,13 +511,26 @@
       const samples = [];
       for (const n of rawNodes) {
         if (n.id < 1 || n.id > 999) continue;
-        const isRec = (n.name || '').endsWith('.pcm');
+        const cacheKey = `${n.id}:${n.size}`;
+        let meta = this.metaCache.get(cacheKey);
+        if (!meta) {
+          try {
+            meta = await this.getMetadata(n.id);
+          } catch (_) {
+            meta = {};
+          }
+          this.metaCache.set(cacheKey, meta);
+        }
+        const metaName = (meta && typeof meta.name === 'string' && meta.name.trim()) ? meta.name.trim() : '';
+        const finalName = metaName || n.name || `${String(n.id).padStart(3, '0')}.pcm`;
+        const sr = Number(meta && meta.samplerate) || 0;
+        const ch = Number(meta && meta.channels) || 1;
         samples.push({
           slot: n.id,
-          name: n.name || `${String(n.id).padStart(3, '0')}.pcm`,
+          name: finalName,
           size_bytes: n.size,
-          samplerate: isRec ? 46875 : 44100,
-          channels: 1,
+          samplerate: sr,
+          channels: ch,
         });
       }
       this.cachedSamples = samples;
@@ -555,7 +569,7 @@
         model_title: this.deviceName === 'EP-1320' ? 'MEDIEVAL' : this.deviceName === 'EP-40' ? 'RIDDIM' : 'K.O. II',
         model_sub: this.deviceName === 'EP-1320' ? 'EP-1320' : this.deviceName === 'EP-40' ? 'EP-40' : 'サンプラー',
         spec_line: `${nominal} MB SAMPLER COMPOSER`,
-        firmware: 'USB-MIDI',
+        firmware: null,
         samples_used: samples.length,
         capacity_mb: Number((capacityBytes / (1024 * 1024)).toFixed(2)),
         used_mb: Number((usedBytes / (1024 * 1024)).toFixed(2)),
