@@ -203,7 +203,11 @@ def execute_job(job_id: str, params: dict) -> None:
         append_log(f"Started job: {job_id}")
 
         if job_id == "records":
-            rc = run_script_with_progress([str(PYTHON), str(ROOT / "scripts" / "backup_records.py"), date_str], job_id)
+            cmd = [str(PYTHON), str(ROOT / "scripts" / "backup_records.py"), date_str]
+            slot = params.get("slot")
+            if slot is not None and str(slot).isdigit():
+                cmd.extend(["--slot", str(int(slot))])
+            rc = run_script_with_progress(cmd, job_id)
         elif job_id == "set":
             cmd = [str(PYTHON), str(ROOT / "scripts" / "backup_set.py"), date_str]
             groups = params.get("groups")
@@ -416,6 +420,14 @@ def get_device_status(force: bool = False) -> dict:
             rec = next((g for g in data["groups"] if g["key"] == "RECORDINGS"), None)
             data["recordings_count"] = rec["count"] if rec else 0
             data["recordings_mb"] = rec["mb"] if rec else 0.0
+            data["recording_slots"] = sorted(
+                [
+                    {"slot": int(s["slot"]), "mb": round(int(s.get("size_bytes", 0)) / (1024 * 1024), 2)}
+                    for s in samples
+                    if classify_sample(s) == "RECORDINGS"
+                ],
+                key=lambda x: x["slot"],
+            )
     except Exception:
         pass
 

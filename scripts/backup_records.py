@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Back up user recordings (SAMPLE / mic recordings) from EP-133 K.O. II to archive/records/YYYY-MM-DD/."""
 
+import argparse
 import datetime
 import json
 import os
@@ -25,7 +26,12 @@ def is_user_recording(sample: dict) -> bool:
 
 
 def main() -> int:
-    date_str = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().isoformat()
+    parser = argparse.ArgumentParser(description="Back up user recordings from EP-133.")
+    parser.add_argument("date", nargs="?", default=datetime.date.today().isoformat(), help="Backup date folder (YYYY-MM-DD)")
+    parser.add_argument("--slot", type=int, default=None, help="Optional single recording slot number to back up")
+    args = parser.parse_args()
+
+    date_str = args.date
     out_dir = BACKUP_ROOT / "archive" / "records" / date_str
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -39,9 +45,17 @@ def main() -> int:
     data = json.loads(res.stdout)
     samples = data.get("samples", [])
     records = [s for s in samples if is_user_recording(s)]
+    if args.slot is not None:
+        records = [s for s in records if int(s.get("slot", -1)) == args.slot]
+        if not records:
+            emit_progress(100, f"Recording slot {args.slot:03d} not found")
+            return 1
     total = len(records)
     total_mb = sum(s.get("size_bytes", 0) for s in records) / (1024 * 1024)
-    emit_progress(5, f"Found {total} recordings ({total_mb:.1f} MB)")
+    if args.slot is not None:
+        emit_progress(5, f"Backing up recording slot {args.slot:03d} ({total_mb:.2f} MB)")
+    else:
+        emit_progress(5, f"Found {total} recordings ({total_mb:.1f} MB)")
 
     manifest = {
         "date": date_str,

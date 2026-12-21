@@ -429,8 +429,15 @@
     .lcd.is-scanning .lcd-scan-overlay { display: flex; }
     .lcd.is-waiting:not(.is-scanning):not(.is-busy) .lcd-wait-overlay { display: flex; }
     .lcd.is-scanning .lcd-idle-body {
-      opacity: 0.14;
+      opacity: 0.24;
       pointer-events: none;
+    }
+    .lcd.is-scanning .icon-cell {
+      opacity: 0.72 !important;
+      filter: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+      background: transparent !important;
     }
     .scan-hourglass {
       width: 36px;
@@ -947,7 +954,11 @@
       cursor: pointer;
     }
     .proj-pill option { background: #1d1d1f; color: #f3f2ed; }
+    .proj-pill::picker-icon { display: none; }
     .proj-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+    .rec-pill {
+      background-color: #2c2d30;
+    }
 
     .corner-note {
       position: fixed;
@@ -1279,10 +1290,15 @@
 
           <div class="key-slot">
             <div class="key-led-row"><span>MIC / SAMPLE</span></div>
-            <button class="key grey" data-job="records" data-tip="Save all mic and SAMPLE-button recordings into a dated folder (archive/records/YYYY-MM-DD)." onclick="startJob('records')">
-              <span class="k-title">Backup Records</span>
-              <span class="k-sub mono" id="sub-records">-- MB</span>
-            </button>
+            <div class="key-wrap">
+              <button class="key grey" data-job="records" data-tip="Save all mic and SAMPLE-button recordings (or a single selected slot) into archive/records/YYYY-MM-DD." onclick="startJob('records')">
+                <span class="k-title">Backup Records</span>
+                <span class="k-sub mono" id="sub-records">-- MB</span>
+              </button>
+              <select class="proj-pill rec-pill mono" id="rec-slot" title="Select all recordings or a single slot number" onchange="onRecSlotChange()">
+                <option value="ALL">ALL</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -1799,7 +1815,39 @@
       document.getElementById('lcd-hover').textContent = text || defaultHoverText;
     }
 
+    let latestRecordingSlots = [];
+    function populateRecSlotDropdown(slots) {
+      latestRecordingSlots = Array.isArray(slots) ? slots : [];
+      const sel = document.getElementById('rec-slot');
+      if (!sel) return;
+      const prev = sel.value || 'ALL';
+      const opts = ['<option value="ALL">ALL</option>'];
+      latestRecordingSlots.forEach(item => {
+        const num = String(item.slot).padStart(3, '0');
+        opts.push(`<option value="${item.slot}">${num}</option>`);
+      });
+      sel.innerHTML = opts.join('');
+      const hasPrev = prev !== 'ALL' && latestRecordingSlots.some(x => String(x.slot) === String(prev));
+      sel.value = hasPrev ? prev : 'ALL';
+      onRecSlotChange();
+    }
+
+    function onRecSlotChange() {
+      const sel = document.getElementById('rec-slot');
+      const subEl = document.getElementById('sub-records');
+      if (!sel || !subEl) return;
+      if (sel.value === 'ALL') {
+        defaultSubs.records = latestDevice?.connected ? `${wholeNum(latestDevice.recordings_mb || 0)} MB` : '-- MB';
+      } else {
+        const found = latestRecordingSlots.find(x => String(x.slot) === String(sel.value));
+        const mb = found ? found.mb : 0;
+        defaultSubs.records = mb > 0 && mb < 1 ? `${mb.toFixed(1)} MB` : `${wholeNum(mb)} MB`;
+      }
+      if (!isJobRunning) subEl.textContent = defaultSubs.records;
+    }
+
     function renderIcons(connected, groupsMap, freeMb, freePct) {
+      if (!connected) clearBootTimers();
       const grid = document.getElementById('icon-grid');
       grid.innerHTML = FIXED_SLOTS.map(slot => {
         const iconFn = ICONS[slot.key] || ICONS.SFX;
@@ -1852,7 +1900,14 @@
       }
     }
 
+    let bootTimers = [];
+    function clearBootTimers() {
+      bootTimers.forEach(t => clearTimeout(t));
+      bootTimers = [];
+    }
+
     function runBootSequence(groups, groupsMap, freeMb, freePct) {
+      clearBootTimers();
       const bar = document.getElementById('seg-bar');
       const grid = document.getElementById('icon-grid');
 
@@ -1863,7 +1918,7 @@
       }).join('');
 
       Array.from(bar.querySelectorAll('.seg')).forEach((el, idx) => {
-        setTimeout(() => el.classList.remove('boot-hidden'), idx * 45);
+        bootTimers.push(setTimeout(() => el.classList.remove('boot-hidden'), idx * 45));
       });
 
       // Sequentially sweep-flash LCD icons, then settle each into lit (>0 MB) or dim (0 MB)
@@ -1876,14 +1931,14 @@
       });
 
       cellEls.forEach((el, idx) => {
-        setTimeout(() => {
+        bootTimers.push(setTimeout(() => {
           el.classList.remove('dim');
           el.classList.add('boot-flash');
-          setTimeout(() => {
+          bootTimers.push(setTimeout(() => {
             el.classList.remove('boot-flash');
             el.classList.add(shouldBeLit[idx] ? 'lit' : 'dim');
-          }, 95);
-        }, idx * 42);
+          }, 95));
+        }, idx * 42));
       });
     }
 
@@ -1969,6 +2024,7 @@
           defaultSubs.records = `${wholeNum(d.recordings_mb || 0)} MB`;
           defaultSubs.delete_records = `FREE ${wholeNum(d.recordings_mb || 0)} MB`;
         }
+        populateRecSlotDropdown(d.recording_slots || []);
 
         const groups = d.groups || [];
         const groupsMap = {};
@@ -1993,6 +2049,7 @@
         defaultSubs.records = '-- MB';
         defaultSubs.set = '-- MB';
         defaultSubs.delete_records = 'FREE -- MB';
+        populateRecSlotDropdown([]);
         lcdEl.classList.add('is-waiting');
         cable.classList.remove('plugged');
         led.className = 'led-dot off';
@@ -2105,6 +2162,7 @@
       const lockActions = s.running || !deviceReady;
       document.querySelectorAll('[data-job]').forEach(btn => { btn.disabled = lockActions; });
       document.getElementById('proj-num').disabled = lockActions;
+      document.getElementById('rec-slot').disabled = lockActions;
       document.getElementById('triggered-only-all').disabled = lockActions;
       document.getElementById('triggered-only-one').disabled = lockActions;
       document.querySelectorAll('.res-btn').forEach(btn => { btn.disabled = lockActions; });
@@ -2173,6 +2231,12 @@
       };
       if (jobId === 'project_one') {
         payload.project = parseInt(document.getElementById('proj-num').value, 10);
+      }
+      if (jobId === 'records') {
+        const recVal = document.getElementById('rec-slot').value;
+        if (recVal && recVal !== 'ALL') {
+          payload.slot = parseInt(recVal, 10);
+        }
       }
       if (jobId === 'set' && selectedGroups.size > 0) {
         payload.groups = Array.from(selectedGroups);

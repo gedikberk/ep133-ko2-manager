@@ -544,6 +544,10 @@
         }
       }
       const rec = groups.find((g) => g.key === 'RECORDINGS');
+      const recording_slots = samples
+        .filter((s) => classifySample(s) === 'RECORDINGS')
+        .map((s) => ({ slot: s.slot, mb: Number((s.size_bytes / (1024 * 1024)).toFixed(2)) }))
+        .sort((a, b) => a.slot - b.slot);
       return {
         connected: true,
         device: this.deviceName,
@@ -560,6 +564,7 @@
         groups,
         recordings_count: rec ? rec.count : 0,
         recordings_mb: rec ? rec.mb : 0,
+        recording_slots,
       };
     }
 
@@ -701,9 +706,12 @@
         if (!this.cachedSamples.length) await this.getDeviceStatus();
 
         if (jobId === 'records') {
-          const recs = this.cachedSamples.filter((s) => classifySample(s) === 'RECORDINGS');
+          const targetSlot = params.slot ? Number(params.slot) : null;
+          const recs = this.cachedSamples.filter(
+            (s) => classifySample(s) === 'RECORDINGS' && (!targetSlot || s.slot === targetSlot)
+          );
           const dir = await this.getSubDir(['archive', 'records', dateStr], true);
-          await this._backupSamplesList(jobId, recs, async () => dir, 5, 92, 'Records');
+          await this._backupSamplesList(jobId, recs, async () => dir, 5, 92, targetSlot ? `Slot ${String(targetSlot).padStart(3, '0')}` : 'Records');
         } else if (jobId === 'set') {
           const grps = Array.isArray(params.groups) && params.groups.length ? new Set(params.groups.map((g) => g.toUpperCase())) : null;
           const list = grps ? this.cachedSamples.filter((s) => grps.has(classifySample(s))) : this.cachedSamples;
