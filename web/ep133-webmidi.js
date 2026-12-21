@@ -415,21 +415,23 @@
       await this.request(req, 4000);
     }
 
-    async readFile(fileId) {
+    async readFile(fileId, onProgress = null) {
       const openPayload = await this.request([0x03, 0x00, (fileId >> 8) & 0xFF, fileId & 0xFF, 0, 0, 0, 0], 5000);
       const size = ((openPayload[3] << 24) | (openPayload[4] << 16) | (openPayload[5] << 8) | openPayload[6]) >>> 0;
-      const pages = Math.ceil(size / GET_PAGE_BYTES);
       const out = new Uint8Array(size);
       let written = 0;
-      for (let p = 0; p < pages; p++) {
+      for (let p = 0; written < size; p++) {
         if (this.cancelRequested) throw new Error('Cancelled');
         const pl = await this.request([0x03, 0x01, (p >> 8) & 0xFF, p & 0xFF], 5000);
         const chunk = pl.subarray(2);
+        if (chunk.length === 0) break;
         const take = Math.min(chunk.length, size - written);
         out.set(chunk.subarray(0, take), written);
         written += take;
-        if (written >= size) break;
-        await sleep(5);
+        if (onProgress && (p % 8 === 0 || written >= size)) {
+          onProgress(size > 0 ? written / size : 1);
+        }
+        if (p % 32 === 31) await sleep(0);
       }
       return out;
     }
@@ -465,13 +467,70 @@
       await this.request([0x06, (fileId >> 8) & 0xFF, fileId & 0xFF], 10000);
     }
 
-    async ensureBackupDir() {
+    _openHandleDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return resolve(null);
+        const req = indexedDB.open('ep133_manager_db', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async loadSavedBackupDir() {
       if (this.rootDirHandle) return this.rootDirHandle;
+      try {
+        const db = await this._openHandleDB();
+        if (!db) return null;
+        const handle = await new Promise((resolve) => {
+          const tx = db.transaction('handles', 'readonly');
+          const req = tx.objectStore('handles').get('backup_root');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (handle) this.rootDirHandle = handle;
+      } catch (_) {}
+      return this.rootDirHandle;
+    }
+
+    async _saveBackupDir(handle) {
+      try {
+        const db = await this._openHandleDB();
+        if (!db) return;
+        await new Promise((resolve) => {
+          const tx = db.transaction('handles', 'readwrite');
+          tx.objectStore('handles').put(handle, 'backup_root');
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      } catch (_) {}
+    }
+
+    async pickNewBackupDir() {
       if (!window.showDirectoryPicker) {
         throw new Error('Folder access requires Chrome or Edge (or run locally via ./start.sh).');
       }
-      this.rootDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      return this.rootDirHandle;
+      const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      this.rootDirHandle = handle;
+      await this._saveBackupDir(handle);
+      return handle;
+    }
+
+    async ensureBackupDir() {
+      await this.loadSavedBackupDir();
+      if (this.rootDirHandle) {
+        try {
+          let perm = await this.rootDirHandle.queryPermission({ mode: 'readwrite' });
+          if (perm !== 'granted') {
+            perm = await this.rootDirHandle.requestPermission({ mode: 'readwrite' });
+          }
+          if (perm === 'granted') return this.rootDirHandle;
+        } catch (_) {}
+      }
+      return this.pickNewBackupDir();
     }
 
     async getSubDir(parts, create = true) {
@@ -652,10 +711,10 @@
       return { full, records, projects, sets };
     }
 
-    async _downloadSampleWav(slot) {
+    async _downloadSampleWav(slot, onProgress = null) {
       await this.fileInit();
       const meta = await this.getMetadata(slot).catch(() => ({}));
-      const pcm = await this.readFile(slot);
+      const pcm = await this.readFile(slot, onProgress);
       const sr = Number(meta.samplerate) || 46875;
       const ch = Number(meta.channels) || 1;
       return pcmToWav(pcm, sr, ch);
@@ -666,11 +725,17 @@
       for (let i = 0; i < total; i++) {
         if (this.cancelRequested) throw new Error('Cancelled');
         const s = list[i];
-        const pct = basePct + Math.round((spanPct * i) / Math.max(1, total));
-        this._updateJob(jobId, 'running', pct, `${label}: [${i + 1}/${total}] Slot ${String(s.slot).padStart(3, '0')}`);
-        const wav = await this._downloadSampleWav(s.slot);
+        const slotStr = String(s.slot).padStart(3, '0');
+        const fileBasePct = basePct + (spanPct * i) / Math.max(1, total);
+        const fileSpanPct = spanPct / Math.max(1, total);
+        const msg = `${label}: [${i + 1}/${total}] Slot ${slotStr}`;
+        this._updateJob(jobId, 'running', Math.round(fileBasePct), msg);
+        const wav = await this._downloadSampleWav(s.slot, (ratio) => {
+          const livePct = Math.round(fileBasePct + fileSpanPct * ratio);
+          this._updateJob(jobId, 'running', livePct, msg);
+        });
         const dir = await outDirFn(s);
-        const fname = `${String(s.slot).padStart(3, '0')}_${safeName(s.name)}.wav`;
+        const fname = `${slotStr}_${safeName(s.name)}.wav`;
         await this.writeLocalFile(dir, fname, wav);
       }
     }

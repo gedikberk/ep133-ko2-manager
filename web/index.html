@@ -1550,6 +1550,7 @@
             : 'Choose your backup folder');
         } catch (_) {}
       } else {
+        await webEngine.loadSavedBackupDir();
         backupFolderConfigured = Boolean(webEngine.rootDirHandle);
         backupFolderName = webEngine.rootDirHandle ? webEngine.rootDirHandle.name : '';
         btn.setAttribute('data-tip', backupFolderConfigured
@@ -1577,8 +1578,7 @@
         }
       } else {
         try {
-          webEngine.rootDirHandle = null;
-          await webEngine.ensureBackupDir();
+          await webEngine.pickNewBackupDir();
           await syncFolderInfo();
           refreshBackups();
           return true;
@@ -2217,9 +2217,19 @@
 
     async function startJob(jobId, extra = {}) {
       closeLogOverlay();
-      if (BACKUP_JOBS.has(jobId) && !backupFolderConfigured) {
-        const picked = await chooseBackupFolder();
-        if (!picked) return;
+      if (BACKUP_JOBS.has(jobId)) {
+        if (!backupFolderConfigured) {
+          const picked = await chooseBackupFolder();
+          if (!picked) return;
+        } else if (backendMode === 'webmidi') {
+          try {
+            await webEngine.ensureBackupDir();
+            await syncFolderInfo();
+          } catch (e) {
+            if (e && e.name !== 'AbortError') alert(e.message || 'Could not access backup folder.');
+            return;
+          }
+        }
       }
       const triggeredOnly = jobId === 'project_one'
         ? document.getElementById('triggered-only-one').checked
