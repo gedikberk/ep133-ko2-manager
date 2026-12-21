@@ -1,0 +1,2341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EP-133 K.O. II Local Manager</title>
+  <meta name="description" content="Free open-source backup, restore, and sample storage manager for the Teenage Engineering EP-133 K.O. II. Works directly in Chrome/Edge via WebMIDI or locally." />
+  <meta property="og:title" content="EP-133 K.O. II Local Manager" />
+  <meta property="og:description" content="Free open-source backup, restore, and sample storage manager for the Teenage Engineering EP-133 K.O. II." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://gedikberk.github.io/ep133-ko2-manager/" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <script src="./ep133-webmidi.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/dseg@0.46.0/css/dseg.css" />
+  <style>
+    :root {
+      --desk-bg: #abb4b9;
+      --desk-grid: #bbc4c9;
+      --top-plate: #e8e7e2;
+      --speaker-bg: #929396;
+      --body-grey: #b5b6b8;
+      --body-edge: #7c7d80;
+      --screen: #0b0b0c;
+      --te-orange: #ff4800;
+      --te-orange-lo: #b83300;
+      --key-white: #e7e6e1;
+      --key-white-lo: #8c8c89;
+      --key-grey: #747578;
+      --key-grey-lo: #454648;
+      --key-dark: #2c2d30;
+      --key-dark-lo: #0d0d0f;
+      --danger: #d62424;
+      --danger-lo: #7a1212;
+      --ink: #1a1a1a;
+      --lcd-seg: "DSEG7-Classic", "Share Tech Mono", ui-monospace, monospace;
+      --lcd-mono: "Share Tech Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 44px 14px 18px;
+      background-color: var(--desk-bg);
+      background-image:
+        linear-gradient(var(--desk-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--desk-grid) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--ink);
+      font-family: "Helvetica Neue", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .seg-font {
+      font-family: var(--lcd-seg);
+      font-variant-numeric: tabular-nums;
+    }
+    .lcd-mono {
+      font-family: var(--lcd-mono);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.06em;
+    }
+
+    .unit-stage {
+      position: relative;
+      width: 460px;
+      max-width: 100%;
+    }
+
+    /* Clean Borderless White USB-C Cable (pure tonal shading, no text, no grey outlines) */
+    .usb-assembly {
+      position: absolute;
+      bottom: 100%;
+      right: 36px;
+      width: 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      z-index: 2;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateY(-16px);
+      filter: drop-shadow(8px 10px 5px rgba(20, 22, 26, 0.29));
+    }
+    .usb-assembly.plugged {
+      transform: translateY(10px);
+    }
+    .usb-cord {
+      width: 7px;
+      height: 55vh;
+      min-height: 120px;
+      background: #f3f2ed;
+    }
+    .usb-strain {
+      width: 13px;
+      height: 10px;
+      background: #e2e1db;
+    }
+    .usb-boot {
+      width: 24px;
+      height: 34px;
+      background: #efeee9;
+      border-radius: 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 8px;
+      gap: 4px;
+    }
+    .usb-boot-groove {
+      width: 12px;
+      height: 2px;
+      background: #dad9d2;
+    }
+    .usb-tip {
+      width: 14px;
+      height: 10px;
+      background: #787a7e;
+      border-radius: 0 0 1px 1px;
+    }
+
+    /* Fixed-Proportion Unit with Crisp Directional Shadow */
+    .ko-unit {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      background: var(--body-grey);
+      border: 1px solid #87888b;
+      border-radius: 3px;
+      box-shadow:
+        9px 11px 6px rgba(20, 22, 26, 0.32),
+        15px 19px 18px rgba(20, 22, 26, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      overflow: hidden;
+    }
+
+    /* Top Port Strip */
+    .port-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 22px;
+      background: #c9c9c7;
+      padding: 0 12px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #4a4a48;
+    }
+    .port-tabs { display: flex; align-items: stretch; height: 100%; gap: 8px; }
+    .port-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 9px;
+      height: 100%;
+    }
+    .port-tab.white { background: #efeee9; color: #333; }
+    .port-tab.orange { background: var(--te-orange); color: #fff; }
+    .port-tab.black { background: #1e1e1f; color: #e8e8e6; }
+    .port-tab.grey {
+      background: #6f7072;
+      color: #f5f5f3;
+      cursor: pointer;
+      border: none;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      min-width: 74px;
+      justify-content: center;
+    }
+    .port-tab.grey:hover { background: #595a5c; }
+    .led-dot { width: 5px; height: 5px; border-radius: 50%; background: #666; }
+    .led-dot.on { background: #22c55e; box-shadow: 0 0 5px #22c55e; }
+    .led-dot.off { background: #ef4444; box-shadow: 0 0 5px #ef4444; }
+
+    /* Mini Hardware Tooltip Switch in Top Strip */
+    .tip-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 7px;
+      height: 100%;
+      background: #bdbcb8;
+      color: #363634;
+      border: none;
+      cursor: pointer;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+    }
+    .tip-switch:hover { background: #b2b1ad; }
+    .sw-track {
+      width: 22px;
+      height: 11px;
+      background: #5c5d5f;
+      border-radius: 1px;
+      position: relative;
+      transition: background 0.14s ease;
+    }
+    .sw-track.on { background: var(--te-orange); }
+    .sw-knob {
+      position: absolute;
+      top: 1.5px;
+      left: 1.5px;
+      width: 8px;
+      height: 8px;
+      background: #f3f2ed;
+      border-radius: 1px;
+      transition: transform 0.14s ease;
+    }
+    .sw-track.on .sw-knob { transform: translateX(11px); }
+
+    /* Upper Faceplate: exact 14x12 speaker grille ratio (140px x 120px) */
+    .upper-face {
+      display: grid;
+      grid-template-columns: 1fr 140px;
+      height: 120px;
+      background: var(--top-plate);
+    }
+    .title-plate {
+      padding: 15px 18px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .ko-logo-wrap { display: flex; align-items: center; min-height: 24px; }
+    .ko-logo-text {
+      font-size: 22px;
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      color: #1c1c1a;
+    }
+    .ko-jp {
+      margin-top: 5px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--te-orange);
+    }
+    .ko-spec {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #40403e;
+      text-transform: uppercase;
+    }
+    .speaker-grille {
+      width: 140px;
+      height: 120px;
+      background: #8e9093;
+      box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      overflow: hidden;
+    }
+    .speaker-grille svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Full-Width Fixed-Height Glossy Black LCD Screen */
+    .lcd {
+      width: 100%;
+      height: 186px;
+      background:
+        linear-gradient(125deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.015) 36%, transparent 37%),
+        var(--screen);
+      color: #f3f2ed;
+      padding: 12px 16px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.9), inset 0 -2px 8px rgba(0, 0, 0, 0.85);
+    }
+    .lcd-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+    .lcd-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 2px 5px;
+      border: 1px solid #f0efe9;
+      color: #f0efe9;
+      border-radius: 1px;
+      text-transform: uppercase;
+    }
+    .lcd-badge.busy {
+      border-color: var(--te-orange);
+      color: var(--te-orange);
+      box-shadow: 0 0 8px rgba(255, 72, 0, 0.35);
+    }
+    .lcd-badge.dim { border-color: #3a3a38; color: #4f4f4c; }
+    .lcd-big-readout { display: flex; align-items: baseline; gap: 8px; }
+    .lcd-big-num {
+      font-size: 20px;
+      color: #ffffff;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.35);
+    }
+    .lcd-big-num.dim { color: #2f2f2e; text-shadow: none; }
+    .lcd-big-unit { font-size: 10px; color: #9e9d97; letter-spacing: 0.08em; }
+
+    .seg-bar {
+      display: flex;
+      width: 100%;
+      height: 13px;
+      background: #171718;
+      border-radius: 1px;
+      padding: 2px;
+      gap: 2px;
+      overflow: hidden;
+    }
+    .seg {
+      height: 100%;
+      border-radius: 1px;
+      min-width: 3px;
+      transition: width 0.25s ease, filter 0.12s ease, opacity 0.12s ease;
+    }
+    .seg.boot-hidden {
+      opacity: 0.1;
+      filter: brightness(0.35);
+    }
+    .seg:hover { filter: brightness(1.3); }
+
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px 4px;
+      margin-top: 9px;
+    }
+    .icon-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 4px 2px;
+      border-radius: 2px;
+      border: 1px solid transparent;
+      cursor: default;
+      transition: opacity 0.14s ease, background 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+    .icon-cell.selectable { cursor: pointer; }
+    .icon-cell.selectable:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.45);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.18), inset 0 0 5px rgba(255, 255, 255, 0.08);
+    }
+    .icon-cell.selectable:hover svg {
+      filter: brightness(1.32) drop-shadow(0 0 6px rgba(255, 255, 255, 0.45));
+    }
+    .icon-cell.selectable:hover .icon-mb {
+      color: #ffffff;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
+    }
+    .icon-cell.selected {
+      opacity: 1 !important;
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.09);
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.30), inset 0 0 7px rgba(255, 255, 255, 0.14);
+    }
+    .icon-cell.selected svg {
+      filter: brightness(1.38) drop-shadow(0 0 7px rgba(255, 255, 255, 0.55));
+    }
+    .icon-cell.selected .icon-mb {
+      color: #ffffff;
+      text-shadow: 0 0 8px rgba(255, 255, 255, 0.65);
+    }
+    .icon-grid.has-selection .icon-cell.lit:not(.selected) {
+      opacity: 0.34;
+    }
+    .icon-cell.boot-flash {
+      opacity: 1 !important;
+      filter: brightness(1.35);
+    }
+    .icon-cell.lit { opacity: 1; }
+    .icon-cell.lit svg { filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.18)); }
+    .icon-cell.lit .icon-mb { color: #ffffff; text-shadow: 0 0 6px rgba(255, 255, 255, 0.32); }
+    .icon-cell.dim { opacity: 0.18; }
+    .icon-cell.dim .icon-mb { color: #8a8984; text-shadow: none; }
+    .icon-cell:hover { background: rgba(255, 255, 255, 0.08); }
+    .icon-cell svg { width: 19px; height: 19px; display: block; }
+    .icon-mb { font-size: 10px; line-height: 1; }
+    .icon-mb .u { font-family: var(--lcd-mono); font-size: 9px; color: #a4a39d; margin-left: 2px; }
+
+    .lcd-hover-line {
+      margin-top: 7px;
+      font-size: 10.5px;
+      color: #9e9d97;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-height: 14px;
+    }
+
+    /* Center Icon-Only LCD Overlays: Waiting (Offline) vs Syncing Hourglass (Green) */
+    .lcd-scan-overlay, .lcd-wait-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .lcd.is-scanning .lcd-scan-overlay { display: flex; }
+    .lcd.is-waiting:not(.is-scanning):not(.is-busy) .lcd-wait-overlay { display: flex; }
+    .lcd.is-scanning .lcd-idle-body {
+      opacity: 0.14;
+      pointer-events: none;
+    }
+    .scan-hourglass {
+      width: 36px;
+      height: 36px;
+      color: #22c55e;
+      filter: drop-shadow(0 0 9px rgba(34, 197, 94, 0.55));
+      animation: koBlink 0.75s steps(2, end) infinite;
+    }
+    .wait-icon {
+      width: 36px;
+      height: 36px;
+      color: #cfcec7;
+      filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.25));
+      animation: waitPulse 1.6s ease-in-out infinite;
+    }
+    @keyframes waitPulse {
+      0%, 100% { opacity: 0.25; transform: scale(0.95); }
+      50% { opacity: 0.9; transform: scale(1.03); }
+    }
+
+    /* Vertically Centered Busy Screen State */
+    .lcd-busy {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      padding-top: 2px;
+    }
+    .lcd.is-busy .lcd-idle-body { display: none; }
+    .lcd.is-busy .lcd-busy { display: flex; }
+
+    .busy-center {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+    }
+    .busy-icon {
+      width: 32px;
+      height: 32px;
+      color: var(--te-orange);
+      animation: koBlink 0.9s steps(2, end) infinite;
+    }
+    @keyframes koBlink {
+      0% { opacity: 1; }
+      50% { opacity: 0.35; }
+      100% { opacity: 1; }
+    }
+    .busy-pct {
+      font-size: 30px;
+      color: var(--te-orange);
+      text-shadow: 0 0 12px rgba(255, 72, 0, 0.45);
+      line-height: 1;
+    }
+    .busy-bottom {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .busy-meta-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .busy-msg {
+      font-size: 10.5px;
+      color: #dcdbd4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      text-align: left;
+    }
+    .busy-track {
+      width: 100%;
+      height: 5px;
+      background: #202022;
+      border-radius: 1px;
+      overflow: hidden;
+    }
+    .busy-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--te-orange);
+      transition: width 0.2s ease;
+    }
+    .cancel-btn {
+      cursor: pointer;
+      border: 1px solid #d62424;
+      background: rgba(214, 36, 36, 0.16);
+      color: #ff6b6b;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+    .cancel-btn:hover { background: #d62424; color: #fff; }
+
+    /* In-Screen Restore & Log Overlay */
+    .lcd-log-overlay {
+      position: absolute;
+      inset: 0;
+      background: #0d0d0e;
+      padding: 10px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 15;
+    }
+    .lcd-log-overlay.open { display: flex; }
+    .log-head { display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; gap: 8px; }
+    .ov-tabs { display: flex; gap: 6px; }
+    .ov-tab {
+      cursor: pointer;
+      border: 1px solid #3a3a3d;
+      background: transparent;
+      color: #8f8e88;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 1px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .ov-tab.active {
+      border-color: var(--te-orange);
+      color: var(--te-orange);
+    }
+    .log-close {
+      cursor: pointer;
+      border: 1px solid #4a4a4d;
+      background: #1d1d1f;
+      color: #f3f2ed;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 1px;
+      letter-spacing: 0.06em;
+    }
+    .log-close:hover { border-color: var(--te-orange); color: var(--te-orange); }
+    .restore-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 2px;
+    }
+    .res-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      background: #161618;
+      border-radius: 1px;
+      font-size: 10.5px;
+    }
+    .res-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .res-tag {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 1px;
+      background: #2b2c2f;
+      color: #cfcec7;
+      flex-shrink: 0;
+    }
+    .res-tag.full { background: var(--te-orange); color: #fff; }
+    .res-tag.pro { background: #26293a; color: #93c5fd; }
+    .res-tag.rec { background: #3a2117; color: #fb923c; }
+    .res-name {
+      color: #eeede8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .res-meta { color: #8c8b85; font-size: 9.5px; flex-shrink: 0; }
+    .res-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .res-slot {
+      background: #242427;
+      color: #f3f2ed;
+      border: 1px solid #3c3c40;
+      border-radius: 1px;
+      font-size: 9.5px;
+      padding: 1px 3px;
+      cursor: pointer;
+    }
+    .res-btn {
+      cursor: pointer;
+      border: none;
+      background: var(--te-orange);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 1px;
+      text-transform: uppercase;
+    }
+    .res-btn:hover:not(:disabled) { background: #ff5e1a; }
+    .res-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .log-content {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #d4d3cc;
+      white-space: pre-wrap;
+      padding-right: 4px;
+      display: none;
+    }
+    .log-content.active { display: block; }
+    .restore-list.hidden { display: none; }
+    .upload-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .upload-pane.active { display: flex; }
+    .up-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.5px;
+      color: #cfcec7;
+    }
+    .up-select {
+      background: #1d1d1f;
+      color: #ffffff;
+      border: 1px solid #444448;
+      border-radius: 1px;
+      padding: 3px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .up-pick-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .up-pick-btn {
+      cursor: pointer;
+      border: 1px solid #444448;
+      background: #1a1a1c;
+      color: #f3f2ed;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 8px 6px;
+      border-radius: 1px;
+      text-align: center;
+    }
+    .up-pick-btn:hover { border-color: #ffffff; background: #242427; }
+    .up-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .up-status {
+      font-size: 10px;
+      color: #9e9d97;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .up-go-btn {
+      cursor: pointer;
+      border: none;
+      background: var(--te-orange);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 1px;
+      flex-shrink: 0;
+    }
+    .up-go-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    /* Clean Hardware Control Deck */
+    .deck {
+      padding: 11px 16px 20px;
+      background: var(--body-grey);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    /* Teenage Engineering Silkscreen Connecting Bracket (like BPM / METRONOME) */
+    .proj-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .bracket-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 28px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #464749;
+    }
+    .bracket-arm {
+      flex: 1;
+      height: 7px;
+      border-top: 1px solid #595a5c;
+      margin-top: 5px;
+    }
+    .bracket-arm.left { border-left: 1px solid #595a5c; }
+    .bracket-arm.right { border-right: 1px solid #595a5c; }
+
+    /* Per-Button Darker-Grey Hardware Zone uniting each Project button + its own Used Sounds Only plate */
+    .proj-zone {
+      background: #848588;
+      border-radius: 3px;
+      padding: 0 0 2px;
+      display: flex;
+      flex-direction: column;
+    }
+    .shared-fn-plate {
+      height: 24px;
+      background: transparent;
+      color: #f0f0ec;
+      padding: 2px 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+    }
+    .shared-fn-plate:hover { background: rgba(0, 0, 0, 0.06); }
+    .shared-fn-plate input[type="checkbox"] {
+      accent-color: #3f4042;
+      width: 12px;
+      height: 12px;
+      margin: 0;
+      opacity: 0.85;
+      cursor: pointer;
+    }
+
+    .key-slot {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .key-led-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 2px;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #464749;
+    }
+    .k-led {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #6f7072;
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.45);
+    }
+    .k-led.running { background: #facc15; box-shadow: 0 0 6px #facc15; }
+    .k-led.done { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+    .k-led.error { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+    .k-led.orange-idle { background: var(--te-orange); opacity: 0.9; }
+
+    /* Authentic K.O. II Tactile Keycaps: raised up-left at rest, press flush down-right on click */
+    .key {
+      border: none;
+      border-radius: 3px;
+      padding: 8px 11px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 56px;
+      width: 100%;
+      text-align: left;
+      cursor: pointer;
+      appearance: none;
+      transform: translate(-2px, -2px);
+      transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.1s ease;
+    }
+    .key:hover:not(:disabled) { filter: brightness(1.05); }
+    .key:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .key.orange {
+      background: var(--te-orange);
+      color: #fff;
+      box-shadow: 3px 4px 0 var(--te-orange-lo), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .key.orange:active:not(:disabled) { transform: translate(0, 0); box-shadow: 0 0 0 var(--te-orange-lo); }
+
+    .key.grey {
+      background: var(--key-grey);
+      color: #f5f5f2;
+      box-shadow: 3px 4px 0 var(--key-grey-lo), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .key.grey:active:not(:disabled) { transform: translate(0, 0); box-shadow: 0 0 0 var(--key-grey-lo); }
+
+    .key.dark {
+      background: var(--key-dark);
+      color: #f1f0eb;
+      box-shadow: 3px 4px 0 var(--key-dark-lo), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    .key.dark:active:not(:disabled) { transform: translate(0, 0); box-shadow: 0 0 0 var(--key-dark-lo); }
+
+    .key.white {
+      background: var(--key-white);
+      color: #1b1b1a;
+      box-shadow: 3px 4px 0 var(--key-white-lo), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .key.white:active:not(:disabled) { transform: translate(0, 0); box-shadow: 0 0 0 var(--key-white-lo); }
+    .key.white.selected-target {
+      outline: 2px solid var(--te-orange);
+      outline-offset: -2px;
+    }
+
+    .k-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+    .k-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      line-height: 1.15;
+    }
+    .k-sub {
+      font-size: 10.5px;
+      font-weight: 700;
+      opacity: 0.85;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    /* Wrapper so inline project selector pill is a sibling (never presses the button) */
+    .key-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .proj-pill {
+      position: absolute;
+      top: 7px;
+      right: 12px;
+      z-index: 3;
+      appearance: none;
+      -webkit-appearance: none;
+      height: 20px;
+      line-height: 20px;
+      padding: 0 18px 0 6px;
+      background-color: var(--te-orange);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='square'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 5px center;
+      color: #ffffff;
+      border: none;
+      border-radius: 2px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+    }
+    .proj-pill option { background: #1d1d1f; color: #f3f2ed; }
+    .proj-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .corner-note {
+      position: fixed;
+      top: 24px;
+      left: 26px;
+      z-index: 20;
+      font-size: 11px;
+      line-height: 1.55;
+      letter-spacing: 0.02em;
+      color: rgba(24, 26, 30, 0.65);
+    }
+    .corner-note a {
+      display: inline-block;
+      margin-top: 10px;
+      color: rgba(24, 26, 30, 0.65);
+      font-weight: 600;
+      text-decoration: none;
+      letter-spacing: 0.03em;
+      transition: color 0.14s ease;
+    }
+    .corner-note a:hover {
+      color: var(--te-orange);
+      text-decoration: none;
+    }
+    .corner-version {
+      position: fixed;
+      bottom: 18px;
+      right: 24px;
+      z-index: 20;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      color: rgba(24, 26, 30, 0.58);
+      text-decoration: none;
+      transition: color 0.14s ease;
+    }
+    .corner-version:hover {
+      color: var(--te-orange);
+    }
+    @media (max-width: 780px) {
+      .corner-note { position: static; margin-bottom: 14px; text-align: center; }
+      .corner-version { position: static; margin-top: 12px; text-align: center; }
+      body { flex-direction: column; }
+    }
+
+    /* Minimal Delayed Hardware Tooltip (left-aligned, shifted slightly left) */
+    .ko-tip {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      max-width: 240px;
+      background: #141415;
+      color: #eeede8;
+      border: 1px solid #38383b;
+      border-radius: 2px;
+      padding: 6px 9px;
+      font-size: 11px;
+      line-height: 1.35;
+      letter-spacing: 0.01em;
+      box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      transform: translate(0, calc(-100% - 4px));
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    .ko-tip.show {
+      opacity: 1;
+      transform: translate(0, calc(-100% - 9px));
+    }
+
+    /* K.O. II Hardware-Styled Confirmation Modal */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 16, 18, 0.52);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 376px;
+      max-width: 100%;
+      background: var(--body-grey);
+      border: 1px solid var(--body-edge);
+      border-radius: 3px;
+      overflow: hidden;
+      box-shadow: 8px 10px 0 rgba(20, 22, 26, 0.16), 12px 15px 8px rgba(20, 22, 26, 0.1);
+    }
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 26px;
+      background: #161618;
+      padding: 0 12px;
+      color: #f3f2ed;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .modal-tag {
+      background: var(--te-orange);
+      color: #fff;
+      padding: 2px 6px;
+      border-radius: 1px;
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+    .modal-body {
+      background: var(--top-plate);
+      padding: 15px 16px;
+      text-align: center;
+    }
+    .modal-body p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .modal-warn {
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #b91c1c;
+      line-height: 1.45;
+    }
+    .modal-btns {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 10px;
+      padding: 12px 16px 14px;
+      background: var(--body-grey);
+    }
+    .m-btn {
+      cursor: pointer;
+      border: none;
+      background: var(--key-white);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      height: 38px;
+      border-radius: 3px;
+      transform: translate(-1.5px, -1.5px);
+      box-shadow: 2.5px 3px 0 var(--key-white-lo), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      transition: transform 0.05s ease, box-shadow 0.05s ease;
+    }
+    .m-btn:active { transform: translate(0, 0); box-shadow: 0 0 0 var(--key-white-lo); }
+    .m-btn.orange {
+      background: var(--te-orange);
+      color: #fff;
+      box-shadow: 2.5px 3px 0 var(--te-orange-lo), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+    .m-btn.orange:active { transform: translate(0, 0); box-shadow: 0 0 0 var(--te-orange-lo); }
+    .m-btn.danger {
+      background: var(--danger);
+      color: #fff;
+      box-shadow: 2.5px 3px 0 var(--danger-lo), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .m-btn.danger:active { transform: translate(0, 0); box-shadow: 0 0 0 var(--danger-lo); }
+  </style>
+</head>
+<body>
+  <div class="corner-note mono">
+    <div>Unofficial local tool for EP-133.</div>
+    <div>Not affiliated with Teenage Engineering.</div>
+    <a href="https://www.berkgedik.com" target="_blank" rel="noopener noreferrer">berkgedik.com</a>
+  </div>
+
+  <div class="unit-stage">
+    <!-- Clean Borderless White USB-C Cable -->
+    <div class="usb-assembly" id="usb-cable" title="Click to sync USB-MIDI connection" onclick="refreshDevice(true)">
+      <div class="usb-cord"></div>
+      <div class="usb-strain"></div>
+      <div class="usb-boot">
+        <div class="usb-boot-groove"></div>
+        <div class="usb-boot-groove"></div>
+      </div>
+      <div class="usb-tip"></div>
+    </div>
+
+    <div class="ko-unit">
+      <!-- Top Port Strip -->
+      <div class="port-strip mono">
+        <div class="port-tabs">
+          <span class="port-tab white" id="port-model">EP-133</span>
+          <span class="port-tab orange">MANAGER</span>
+          <span class="port-tab black"><span class="led-dot" id="dev-led"></span><span id="dev-label">SCAN</span></span>
+          <button class="tip-switch" id="tip-switch" data-tip="Toggle button tooltips ON / OFF" data-tip-always="1" onclick="toggleTooltips()">
+            <span>TIPS</span>
+            <span class="sw-track" id="tip-track"><span class="sw-knob"></span></span>
+          </button>
+          <button class="tip-switch" id="folder-btn" data-tip="Choose or change your backup folder" data-tip-always="1" onclick="chooseBackupFolder()">
+            <span>FOLDER</span>
+          </button>
+        </div>
+        <div class="port-tabs">
+          <button class="port-tab grey" data-tip="Re-scan USB-MIDI connection and refresh device storage." onclick="refreshDevice(true)">USB SYNC</button>
+        </div>
+      </div>
+
+      <!-- Upper Faceplate -->
+      <div class="upper-face">
+        <div class="title-plate">
+          <div>
+            <div class="ko-logo-wrap">
+              <svg id="ko-svg-logo" width="96" height="24" viewBox="0 0 116 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="K.O. II">
+                <path d="M2 3V25M2 15L14 3M7.5 10L16 25" stroke="#1c1c1a" stroke-width="2.1" stroke-linecap="square"/>
+                <circle cx="23" cy="23.5" r="1.7" fill="#1c1c1a"/>
+                <circle cx="40" cy="14" r="11" stroke="#1c1c1a" stroke-width="2.1"/>
+                <circle cx="58" cy="23.5" r="1.7" fill="#1c1c1a"/>
+                <path d="M74 3H100M74 25H100M82 3V25M92 3V25" stroke="#1c1c1a" stroke-width="2.1" stroke-linecap="square"/>
+              </svg>
+              <span class="ko-logo-text" id="ko-alt-logo" style="display:none;"></span>
+            </div>
+            <div class="ko-jp" id="ko-jp">サンプラー</div>
+          </div>
+          <div class="ko-spec" id="ko-spec">SAMPLER COMPOSER</div>
+        </div>
+        <div class="speaker-grille" id="speaker-grille" aria-hidden="true"></div>
+      </div>
+
+      <!-- Full-Width Fixed-Height Glossy Black LCD Screen -->
+      <div class="lcd" id="lcd">
+        <div class="lcd-top">
+          <span class="lcd-badge lcd-mono dim" id="lcd-mode">STORAGE</span>
+          <div class="lcd-big-readout">
+            <span class="lcd-big-num seg-font dim" id="lcd-big-num">000</span>
+            <span class="lcd-big-unit lcd-mono" id="lcd-big-unit">/ --- MB</span>
+          </div>
+        </div>
+
+        <div class="lcd-idle-body">
+          <div class="seg-bar" id="seg-bar"></div>
+          <div class="icon-grid" id="icon-grid"></div>
+          <div class="lcd-hover-line lcd-mono" id="lcd-hover"></div>
+        </div>
+
+        <!-- Waiting for Device Icon (when offline/disconnected) -->
+        <div class="lcd-wait-overlay" aria-hidden="true">
+          <svg class="wait-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">
+            <circle cx="12" cy="12" r="2.2" fill="currentColor"/>
+            <path d="M8.5 8.5a5 5 0 0 1 7 0"/>
+            <path d="M15.5 15.5a5 5 0 0 1-7 0"/>
+            <path d="M5.5 5.5a9.2 9.2 0 0 1 13 0"/>
+            <path d="M18.5 18.5a9.2 9.2 0 0 1-13 0"/>
+          </svg>
+        </div>
+
+        <!-- Green Blinking Hourglass (after connected, while syncing/reading storage) -->
+        <div class="lcd-scan-overlay" aria-hidden="true">
+          <svg class="scan-hourglass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="M5 4h14M5 20h14M7 4v3l5 5 5-5V4M7 20v-3l5-5 5 5v3" />
+          </svg>
+        </div>
+
+        <!-- Busy State: Vertically Centered Icon + % -->
+        <div class="lcd-busy">
+          <div class="busy-center">
+            <svg class="busy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M5 4h14M5 20h14M7 4v3l5 5 5-5V4M7 20v-3l5-5 5 5v3" />
+            </svg>
+            <span class="busy-pct seg-font" id="busy-pct">0%</span>
+          </div>
+          <div class="busy-bottom">
+            <div class="busy-meta-row">
+              <span class="busy-msg lcd-mono" id="busy-msg">WORKING...</span>
+              <button class="cancel-btn lcd-mono" onclick="cancelActiveJob()">CANCEL ×</button>
+            </div>
+            <div class="busy-track"><div class="busy-fill" id="busy-bar-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="lcd-log-overlay" id="log-overlay" onclick="event.stopPropagation()">
+          <div class="log-head">
+            <div class="ov-tabs">
+              <button class="ov-tab lcd-mono active" id="tab-restore" onclick="setOverlayTab('restore')">RESTORE</button>
+              <button class="ov-tab lcd-mono" id="tab-upload" onclick="setOverlayTab('upload')">UPLOAD</button>
+              <button class="ov-tab lcd-mono" id="tab-log" onclick="setOverlayTab('log')">LOG</button>
+            </div>
+            <button class="log-close lcd-mono" onclick="closeLogOverlay()">CLOSE ×</button>
+          </div>
+          <div class="restore-list lcd-mono" id="restore-list"></div>
+          <div class="upload-pane lcd-mono" id="upload-pane">
+            <div class="up-row">
+              <span>TARGET GROUP</span>
+              <select id="upload-group" class="up-select mono">
+                <option value="AUTO">AUTO (NNN_ OR USER)</option>
+                <option value="KICK">KICK (001-099)</option>
+                <option value="SNARE">SNARE (100-199)</option>
+                <option value="CYMB">CYMB (200-299)</option>
+                <option value="PERC">PERC (300-399)</option>
+                <option value="BASS">BASS (400-499)</option>
+                <option value="MELOD">MELOD (500-599)</option>
+                <option value="LOOP">LOOP (600-699)</option>
+                <option value="USER">USER (700-899)</option>
+                <option value="SFX">SFX (900-999)</option>
+              </select>
+            </div>
+            <div class="up-pick-row">
+              <button class="up-pick-btn lcd-mono" onclick="document.getElementById('pick-wavs').click()">+ WAV FILE(S)</button>
+              <button class="up-pick-btn lcd-mono" onclick="document.getElementById('pick-folder').click()">+ FOLDER</button>
+              <input type="file" id="pick-wavs" accept=".wav,audio/wav" multiple style="display:none;" onchange="handlePickedFiles(this.files)" />
+              <input type="file" id="pick-folder" webkitdirectory directory multiple style="display:none;" onchange="handlePickedFiles(this.files)" />
+            </div>
+            <div class="up-footer">
+              <span class="up-status" id="up-status">Pick WAV file(s) or a folder</span>
+              <button class="up-go-btn lcd-mono" id="up-go-btn" disabled onclick="submitUpload()">UPLOAD</button>
+            </div>
+          </div>
+          <div class="log-content lcd-mono" id="drawer-body">READY.</div>
+        </div>
+      </div>
+
+      <!-- Authentic K.O. II Control Deck -->
+      <div class="deck">
+        <!-- Row 1: Backup All (Orange) | Backup Records (Grey) -->
+        <div class="grid-2">
+          <div class="key-slot">
+            <div class="key-led-row"><span>FULL BACKUP</span></div>
+            <button class="key orange" data-job="all" data-tip="Back up everything at once: your recordings, all 9 projects, and the full sample library." onclick="startJob('all')">
+              <span class="k-title">Backup All</span>
+              <span class="k-sub mono" id="sub-all">-- MB</span>
+            </button>
+          </div>
+
+          <div class="key-slot">
+            <div class="key-led-row"><span>MIC / SAMPLE</span></div>
+            <button class="key grey" data-job="records" data-tip="Save all mic and SAMPLE-button recordings into a dated folder (archive/records/YYYY-MM-DD)." onclick="startJob('records')">
+              <span class="k-title">Backup Records</span>
+              <span class="k-sub mono" id="sub-records">-- MB</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Row 2 (Middle): Connected Projects Pair + Shared Frameless Secondary Plate -->
+        <div class="proj-group">
+          <div class="bracket-line mono">
+            <span class="bracket-arm left"></span>
+            <span>PROJECTS</span>
+            <span class="bracket-arm right"></span>
+          </div>
+
+          <div class="grid-2">
+            <div class="key-slot">
+              <div class="key-led-row"><span>P01 – P09</span></div>
+              <div class="proj-zone">
+                <button class="key dark" data-job="projects_all" data-tip="Back up all 9 projects (patterns, notes, scenes, settings) along with their sample WAVs." onclick="startJob('projects_all')">
+                  <span class="k-title">All Projects</span>
+                  <span class="k-sub mono" id="sub-projects_all">9 SLOTS</span>
+                </button>
+                <label class="shared-fn-plate" data-tip="Only back up sounds triggered in patterns.">
+                  <span>Used sounds only</span>
+                  <input type="checkbox" id="triggered-only-all" checked />
+                </label>
+              </div>
+            </div>
+
+            <div class="key-slot">
+              <div class="key-led-row"><span>SINGLE</span></div>
+              <div class="proj-zone">
+                <div class="key-wrap">
+                  <button class="key dark" data-job="project_one" data-tip="Back up only the selected project (TAR + WAVs) so you can restore it later with identical settings." onclick="startJob('project_one')">
+                    <span class="k-title" style="padding-right:48px;">Backup Project</span>
+                    <span class="k-sub mono" id="sub-project_one">TAR + WAV</span>
+                  </button>
+                  <select id="proj-num" class="proj-pill mono" data-tip="Choose which project slot (P01–P09) to back up.">
+                    <option value="1">P01</option>
+                    <option value="2">P02</option>
+                    <option value="3">P03</option>
+                    <option value="4">P04</option>
+                    <option value="5">P05</option>
+                    <option value="6">P06</option>
+                    <option value="7">P07</option>
+                    <option value="8" selected>P08</option>
+                    <option value="9">P09</option>
+                  </select>
+                </div>
+                <label class="shared-fn-plate" data-tip="Only back up sounds triggered in patterns.">
+                  <span>Used sounds only</span>
+                  <input type="checkbox" id="triggered-only-one" checked />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3 (Bottom): Backup Library (White) | Delete Records (White) | Archive & Log (White) -->
+        <div class="grid-3">
+          <div class="key-slot">
+            <div class="key-led-row"><span id="lbl-set">SAMPLES</span></div>
+            <button class="key white" id="btn-set" data-job="set" data-tip="Back up the full sample library, or click LCD icons above to back up only selected group(s)." onclick="startJob('set')">
+              <span class="k-title" id="title-set">Backup Library</span>
+              <span class="k-sub mono" id="sub-set">-- MB</span>
+            </button>
+          </div>
+
+          <div class="key-slot">
+            <div class="key-led-row"><span id="lbl-del">ERASE</span></div>
+            <button class="key white" id="btn-del" data-job="delete_records" data-tip="Remove user recordings, or click LCD icons above to delete only selected group(s)." onclick="openDeleteModal()">
+              <span class="k-title" id="title-del">Delete Records</span>
+              <span class="k-sub mono" id="sub-delete_records">FREE -- MB</span>
+            </button>
+          </div>
+
+          <div class="key-slot">
+            <div class="key-led-row"><span>LOCAL</span></div>
+            <button class="key white" id="btn-archive" data-tip="Restore saved local backups back to your device or view the activity log." onclick="toggleLogOverlay(event)">
+              <span class="k-title">Restore / Log</span>
+              <span class="k-sub mono" id="sub-archive">R0·P0·S0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <a class="corner-version mono" id="app-version" href="https://github.com/gedikberk/ep133-ko2-manager/releases" target="_blank" rel="noopener noreferrer" title="View releases on GitHub">v.0.1</a>
+
+  <!-- Minimal Delayed Tooltip -->
+  <div class="ko-tip" id="ko-tip"></div>
+
+  <!-- Restore Confirmation Modal -->
+  <div class="modal-bg" id="restore-modal">
+    <div class="modal">
+      <div class="modal-top mono">
+        <span>RESTORE CONFIRMATION</span>
+        <span class="modal-tag">WARNING</span>
+      </div>
+      <div class="modal-body">
+        <p id="restore-modal-text"></p>
+        <div class="modal-warn">This action cannot be undone. Existing slots will be overwritten. Do not unplug <span style="white-space:nowrap;">USB-C</span>.</div>
+      </div>
+      <div class="modal-btns">
+        <button class="m-btn" onclick="closeRestoreModal()">Cancel</button>
+        <button class="m-btn orange" onclick="confirmRestore()">Overwrite &amp; Restore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-bg" id="delete-modal">
+    <div class="modal">
+      <div class="modal-top mono">
+        <span>ERASE ON DEVICE</span>
+        <span class="modal-tag" style="background:var(--danger);">WARNING</span>
+      </div>
+      <div class="modal-body">
+        <p id="delete-modal-text"></p>
+        <div class="modal-warn">This action cannot be undone. Make sure you backed up your recordings first.</div>
+      </div>
+      <div class="modal-btns">
+        <button class="m-btn" onclick="closeDeleteModal()">Cancel</button>
+        <button class="m-btn danger" onclick="confirmDeleteRecords()">Delete Records</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FIXED_SLOTS = [
+      { key: 'RECORDINGS', label: 'Recordings', color: '#ff4f00' },
+      { key: 'KICK',       label: 'Kick',       color: '#ef4444' },
+      { key: 'SNARE',      label: 'Snare',      color: '#f59e0b' },
+      { key: 'CYMB',       label: 'Cymb',       color: '#eab308' },
+      { key: 'PERC',       label: 'Perc',       color: '#22c55e' },
+      { key: 'BASS',       label: 'Bass',       color: '#06b6d4' },
+      { key: 'MELOD',      label: 'Melod',      color: '#3b82f6' },
+      { key: 'LOOP',       label: 'Loop',       color: '#8b5cf6' },
+      { key: 'SFX',        label: 'SFX',        color: '#94a3b8' },
+      { key: 'FREE',       label: 'Free Space', color: '#6e6d68' },
+    ];
+
+    const ICONS = {
+      RECORDINGS: (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="8.5" y1="21" x2="15.5" y2="21"/></svg>`,
+      KICK:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.2" fill="${c}"/><line x1="6" y1="20" x2="8" y2="18"/><line x1="18" y1="20" x2="16" y2="18"/></svg>`,
+      SNARE:      (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v7c0 1.7 3.6 3 8 3s8-1.3 8-3V8"/><line x1="8" y1="11" x2="8" y2="17"/><line x1="16" y1="11" x2="16" y2="17"/></svg>`,
+      CYMB:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><line x1="3" y1="10" x2="21" y2="7"/><path d="M9 9.2c1-2.2 4-2.5 5.5-.8"/><line x1="12" y1="9" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg>`,
+      PERC:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><polygon points="12,4 20,19 4,19"/><circle cx="12" cy="14.5" r="1.4" fill="${c}"/></svg>`,
+      BASS:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="square"><path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-5 5-5"/></svg>`,
+      MELOD:      (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><rect x="3" y="5" width="18" height="14"/><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/><rect x="7.2" y="5" width="3.6" height="8" fill="${c}"/><rect x="13.2" y="5" width="3.6" height="8" fill="${c}"/></svg>`,
+      LOOP:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><path d="M17 4l3 3-3 3"/><path d="M4 11V7h16"/><path d="M7 20l-3-3 3-3"/><path d="M20 13v4H4"/></svg>`,
+      USER:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><polygon points="12,3 14.8,8.7 21,9.6 16.5,14 17.6,20.2 12,17.2 6.4,20.2 7.5,14 3,9.6 9.2,8.7"/></svg>`,
+      SFX:        (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="square"><polygon points="13,2 4,14 11,14 10,22 20,10 13,10"/></svg>`,
+      FREE:       (c) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-dasharray="3 2.5" stroke-linecap="square"><rect x="4" y="5" width="16" height="14"/></svg>`
+    };
+
+    // Dual-mode transport: uses local Python server when available, otherwise pure-browser WebMIDI + Folder Picker (GitHub Pages)
+    let backendMode = 'detecting'; // 'local' | 'webmidi'
+    const webEngine = new window.EP133WebEngine();
+
+    async function detectBackendMode() {
+      if (backendMode !== 'detecting') return backendMode;
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 700);
+        const r = await fetch('/api/presence', { signal: ctrl.signal });
+        clearTimeout(t);
+        if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
+          backendMode = 'local';
+          return backendMode;
+        }
+      } catch (_) {}
+      backendMode = 'webmidi';
+      return backendMode;
+    }
+
+    async function apiPresence() {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        const r = await fetch('/api/presence');
+        return r.json();
+      }
+      return { present: await webEngine.checkPresence(), busy: webEngine.state.running };
+    }
+
+    async function apiDevice(force) {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        const r = await fetch('/api/device' + (force ? '?force=1' : ''));
+        return r.json();
+      }
+      return webEngine.getDeviceStatus();
+    }
+
+    async function apiBackups() {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        const r = await fetch('/api/backups');
+        return r.json();
+      }
+      return webEngine.listBackups();
+    }
+
+    async function apiState() {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        const r = await fetch('/api/state');
+        const s = await r.json();
+        // Mirror local logs to browser localStorage so user keeps activity log across reloads
+        if (s.logs && s.logs.length) {
+          try { localStorage.setItem('ep133_activity_log', JSON.stringify(s.logs.slice(-50))); } catch (_) {}
+        } else {
+          try {
+            const cached = JSON.parse(localStorage.getItem('ep133_activity_log') || '[]');
+            if (Array.isArray(cached) && cached.length) s.logs = cached;
+          } catch (_) {}
+        }
+        return s;
+      }
+      return webEngine.state;
+    }
+
+    async function apiStart(payload) {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        const r = await fetch('/api/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const res = await r.json();
+        return { ok: r.ok, ...res };
+      }
+      return webEngine.startJob(payload.job, payload);
+    }
+
+    let backupFolderConfigured = false;
+    let backupFolderName = '';
+
+    async function syncFolderInfo() {
+      await detectBackendMode();
+      const btn = document.getElementById('folder-btn');
+      if (backendMode === 'local') {
+        try {
+          const r = await fetch('/api/folder');
+          const f = await r.json();
+          backupFolderConfigured = !!f.configured;
+          backupFolderName = f.name || '';
+          btn.setAttribute('data-tip', f.configured
+            ? `Backup folder: ${f.name} (click to change)`
+            : 'Choose your backup folder');
+        } catch (_) {}
+      } else {
+        backupFolderConfigured = Boolean(webEngine.rootDirHandle);
+        backupFolderName = webEngine.rootDirHandle ? webEngine.rootDirHandle.name : '';
+        btn.setAttribute('data-tip', backupFolderConfigured
+          ? `Backup folder: ${backupFolderName} (click to change)`
+          : 'Choose your backup folder');
+      }
+    }
+
+    async function chooseBackupFolder() {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        try {
+          const r = await fetch('/api/folder', { method: 'POST' });
+          const res = await r.json();
+          if (res.ok) {
+            backupFolderConfigured = true;
+            backupFolderName = res.name || '';
+            await syncFolderInfo();
+            refreshBackups();
+            return true;
+          }
+          return false;
+        } catch (_) {
+          return false;
+        }
+      } else {
+        try {
+          webEngine.rootDirHandle = null;
+          await webEngine.ensureBackupDir();
+          await syncFolderInfo();
+          refreshBackups();
+          return true;
+        } catch (e) {
+          if (e && e.name !== 'AbortError') alert(e.message || 'Could not select folder.');
+          return false;
+        }
+      }
+    }
+
+    async function apiCancel() {
+      await detectBackendMode();
+      if (backendMode === 'local') {
+        await fetch('/api/cancel', { method: 'POST' });
+        return;
+      }
+      webEngine.cancelJob();
+    }
+
+    let latestDevice = null;
+    let wasConnected = false;
+    let isRefreshingDevice = false;
+    let isJobRunning = false;
+    let selectedGroups = new Set();
+    let latestGroupsMap = {};
+    let defaultHoverText = 'CONNECT EP DEVICE VIA USB-C AND PRESS USB SYNC';
+    let defaultSubs = {
+      all: '-- MB',
+      records: '-- MB',
+      set: '-- MB',
+      projects_all: '9 SLOTS',
+      project_one: 'TAR + WAV',
+      delete_records: 'FREE -- MB',
+    };
+
+    function wholeNum(mb) {
+      if (!mb || mb <= 0) return '0';
+      if (mb < 0.5) return '<1';
+      return String(Math.round(mb));
+    }
+
+    function toggleLogOverlay(e) {
+      e.stopPropagation();
+      const el = document.getElementById('log-overlay');
+      const willOpen = !el.classList.contains('open');
+      el.classList.toggle('open');
+      if (willOpen) {
+        setOverlayTab('restore');
+        refreshBackups();
+      }
+    }
+
+    function setOverlayTab(tab) {
+      document.getElementById('tab-restore').classList.toggle('active', tab === 'restore');
+      document.getElementById('tab-upload').classList.toggle('active', tab === 'upload');
+      document.getElementById('tab-log').classList.toggle('active', tab === 'log');
+      document.getElementById('restore-list').classList.toggle('hidden', tab !== 'restore');
+      document.getElementById('upload-pane').classList.toggle('active', tab === 'upload');
+      document.getElementById('drawer-body').classList.toggle('active', tab === 'log');
+      if (tab === 'upload' && selectedGroups.size === 1) {
+        const only = Array.from(selectedGroups)[0];
+        const sel = document.getElementById('upload-group');
+        if ([...sel.options].some(o => o.value === only)) sel.value = only;
+      }
+    }
+
+    let pickedUploadFiles = [];
+    function handlePickedFiles(fileList) {
+      pickedUploadFiles = Array.from(fileList || []).filter(f => f.name.toLowerCase().endsWith('.wav'));
+      const status = document.getElementById('up-status');
+      const goBtn = document.getElementById('up-go-btn');
+      if (pickedUploadFiles.length === 0) {
+        status.textContent = 'No .wav files found';
+        goBtn.disabled = true;
+        return;
+      }
+      const mb = pickedUploadFiles.reduce((a, f) => a + f.size, 0) / (1024 * 1024);
+      status.textContent = `${pickedUploadFiles.length} WAV (${mb.toFixed(1)} MB) ready`;
+      goBtn.disabled = false;
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const s = String(reader.result || '');
+          resolve(s.includes(',') ? s.split(',')[1] : s);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function submitUpload() {
+      if (!pickedUploadFiles.length) return;
+      const goBtn = document.getElementById('up-go-btn');
+      const status = document.getElementById('up-status');
+      const group = document.getElementById('upload-group').value;
+      goBtn.disabled = true;
+      status.textContent = 'Preparing files...';
+      try {
+        await detectBackendMode();
+        if (backendMode === 'webmidi') {
+          const res = webEngine.startJob('upload', { group, rawFiles: pickedUploadFiles.slice() });
+          if (!res.ok) {
+            status.textContent = res.error || 'Upload failed';
+            goBtn.disabled = false;
+            return;
+          }
+        } else {
+          const payloadFiles = [];
+          for (const f of pickedUploadFiles) {
+            payloadFiles.push({ name: f.name, data_b64: await fileToBase64(f) });
+          }
+          const r = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ group, files: payloadFiles }),
+          });
+          const res = await r.json();
+          if (!r.ok) {
+            status.textContent = res.error || 'Upload failed';
+            goBtn.disabled = false;
+            return;
+          }
+        }
+        pickedUploadFiles = [];
+        document.getElementById('pick-wavs').value = '';
+        document.getElementById('pick-folder').value = '';
+        status.textContent = 'Pick WAV file(s) or a folder';
+        closeLogOverlay();
+        pollState();
+      } catch (err) {
+        status.textContent = 'Upload error';
+        goBtn.disabled = false;
+      }
+    }
+
+    function closeLogOverlay() {
+      document.getElementById('log-overlay').classList.remove('open');
+    }
+
+    document.addEventListener('click', () => closeLogOverlay());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeLogOverlay();
+        closeDeleteModal();
+        closeRestoreModal();
+        if (selectedGroups.size > 0) {
+          selectedGroups.clear();
+          syncGroupSelectionUI();
+        }
+      }
+    });
+
+    function toggleGroupSelect(key) {
+      if (!latestDevice?.connected || isJobRunning || key === 'FREE') return;
+      const g = latestGroupsMap[key];
+      if (!g || g.count <= 0) return;
+      if (selectedGroups.has(key)) {
+        selectedGroups.delete(key);
+      } else {
+        selectedGroups.add(key);
+      }
+      syncGroupSelectionUI();
+    }
+
+    function syncGroupSelectionUI() {
+      const grid = document.getElementById('icon-grid');
+      const btn = document.getElementById('btn-set');
+      const titleEl = document.getElementById('title-set');
+      const lblEl = document.getElementById('lbl-set');
+      const delBtn = document.getElementById('btn-del');
+      const delTitle = document.getElementById('title-del');
+      const delLbl = document.getElementById('lbl-del');
+      const modeEl = document.getElementById('lcd-mode');
+      const hoverEl = document.getElementById('lcd-hover');
+
+      grid.classList.toggle('has-selection', selectedGroups.size > 0);
+      grid.querySelectorAll('.icon-cell').forEach(el => {
+        const k = el.getAttribute('data-group');
+        el.classList.toggle('selected', selectedGroups.has(k));
+      });
+
+      if (selectedGroups.size > 0) {
+        const keys = Array.from(selectedGroups);
+        let totalMb = 0;
+        let totalCount = 0;
+        keys.forEach(k => {
+          const g = latestGroupsMap[k];
+          if (g) { totalMb += g.mb; totalCount += g.count; }
+        });
+        const label = keys.length === 1
+          ? (FIXED_SLOTS.find(s => s.key === keys[0])?.label || keys[0])
+          : `${keys.length} Groups`;
+        titleEl.textContent = `Backup ${label}`;
+        lblEl.textContent = 'SELECTED';
+        defaultSubs.set = `${wholeNum(totalMb)} MB (${totalCount})`;
+        btn.classList.add('selected-target');
+
+        delTitle.textContent = `Delete ${label}`;
+        delLbl.textContent = 'SELECTED';
+        defaultSubs.delete_records = `${wholeNum(totalMb)} MB (${totalCount})`;
+        delBtn.classList.add('selected-target');
+
+        if (!isJobRunning) {
+          modeEl.textContent = `SELECT · ${keys.length}`;
+          hoverEl.textContent = `${keys.join(' + ')} (${totalCount} SAMPLES · ${totalMb.toFixed(1)} MB)`;
+          document.getElementById('sub-set').textContent = defaultSubs.set;
+          document.getElementById('sub-delete_records').textContent = defaultSubs.delete_records;
+        }
+      } else {
+        titleEl.textContent = 'Backup Library';
+        lblEl.textContent = 'SAMPLES';
+        delTitle.textContent = 'Delete Records';
+        delLbl.textContent = 'ERASE';
+        if (latestDevice?.used_mb !== undefined) {
+          defaultSubs.set = `${Math.round(latestDevice.used_mb)} MB`;
+          defaultSubs.delete_records = `FREE ${wholeNum(latestDevice.recordings_mb || 0)} MB`;
+        }
+        btn.classList.remove('selected-target');
+        delBtn.classList.remove('selected-target');
+        if (!isJobRunning) {
+          modeEl.textContent = latestDevice?.connected ? 'STORAGE' : 'OFFLINE';
+          hoverEl.textContent = defaultHoverText;
+          document.getElementById('sub-set').textContent = defaultSubs.set;
+          document.getElementById('sub-delete_records').textContent = defaultSubs.delete_records;
+        }
+      }
+    }
+
+    function setHoverReadout(text) {
+      if (isJobRunning) return;
+      document.getElementById('lcd-hover').textContent = text || defaultHoverText;
+    }
+
+    function renderIcons(connected, groupsMap, freeMb, freePct) {
+      const grid = document.getElementById('icon-grid');
+      grid.innerHTML = FIXED_SLOTS.map(slot => {
+        const iconFn = ICONS[slot.key] || ICONS.SFX;
+        if (!connected) {
+          return `
+            <div class="icon-cell dim" title="${slot.label}: Offline">
+              ${iconFn(slot.color)}
+              <span class="icon-mb seg-font">0<span class="u">MB</span></span>
+            </div>`;
+        }
+        if (slot.key === 'FREE') {
+          const isLit = freeMb > 0;
+          const tip = `FREE SPACE: ${freeMb} MB (${freePct}%)`;
+          return `
+            <div class="icon-cell ${isLit ? 'lit' : 'dim'}" title="${tip}" onmouseenter="setHoverReadout('${tip}')" onmouseleave="setHoverReadout()">
+              ${iconFn(slot.color)}
+              <span class="icon-mb seg-font">${wholeNum(freeMb)}<span class="u">MB</span></span>
+            </div>`;
+        }
+        const g = groupsMap[slot.key];
+        const mb = g ? g.mb : 0;
+        const count = g ? g.count : 0;
+        const isLit = count > 0 && mb > 0;
+        const isSel = selectedGroups.has(slot.key);
+        const tip = isLit
+          ? `${slot.label.toUpperCase()}: ${mb} MB (${count} SAMPLES) · CLICK TO SELECT`
+          : `${slot.label.toUpperCase()}: 0 MB (EMPTY)`;
+        return `
+          <div class="icon-cell ${isLit ? 'lit selectable' : 'dim'} ${isSel ? 'selected' : ''}" data-group="${slot.key}" title="${tip}" onclick="toggleGroupSelect('${slot.key}')" onmouseenter="setHoverReadout('${tip}')" onmouseleave="setHoverReadout()">
+            ${iconFn(slot.color)}
+            <span class="icon-mb seg-font">${wholeNum(mb)}<span class="u">MB</span></span>
+          </div>`;
+      }).join('');
+    }
+
+    function updateModelBranding(d) {
+      document.getElementById('port-model').textContent = d.model_code || 'EP-133';
+      document.getElementById('ko-jp').textContent = d.model_sub || 'サンプラー';
+      document.getElementById('ko-spec').textContent = d.spec_line || 'SAMPLER COMPOSER';
+
+      const svgLogo = document.getElementById('ko-svg-logo');
+      const altLogo = document.getElementById('ko-alt-logo');
+      if ((d.model_title || 'K.O. II') === 'K.O. II') {
+        svgLogo.style.display = 'block';
+        altLogo.style.display = 'none';
+      } else {
+        svgLogo.style.display = 'none';
+        altLogo.style.display = 'inline-block';
+        altLogo.textContent = d.model_title;
+      }
+    }
+
+    function runBootSequence(groups, groupsMap, freeMb, freePct) {
+      const bar = document.getElementById('seg-bar');
+      const grid = document.getElementById('icon-grid');
+
+      // Sequentially light up storage bar segments left-to-right
+      bar.innerHTML = groups.map(g => {
+        const tip = `${g.label.toUpperCase()}: ${g.mb} MB (${g.count} SAMPLES · ${g.percent}%)`;
+        return `<div class="seg boot-hidden" style="width:${Math.max(g.percent, 0.8)}%;background:${g.color}" title="${tip}" onmouseenter="setHoverReadout('${tip}')" onmouseleave="setHoverReadout()"></div>`;
+      }).join('');
+
+      Array.from(bar.querySelectorAll('.seg')).forEach((el, idx) => {
+        setTimeout(() => el.classList.remove('boot-hidden'), idx * 45);
+      });
+
+      // Sequentially sweep-flash LCD icons, then settle each into lit (>0 MB) or dim (0 MB)
+      renderIcons(true, groupsMap, freeMb, freePct);
+      const cellEls = Array.from(grid.querySelectorAll('.icon-cell'));
+      const shouldBeLit = cellEls.map(el => el.classList.contains('lit'));
+      cellEls.forEach(el => {
+        el.classList.remove('lit');
+        el.classList.add('dim');
+      });
+
+      cellEls.forEach((el, idx) => {
+        setTimeout(() => {
+          el.classList.remove('dim');
+          el.classList.add('boot-flash');
+          setTimeout(() => {
+            el.classList.remove('boot-flash');
+            el.classList.add(shouldBeLit[idx] ? 'lit' : 'dim');
+          }, 95);
+        }, idx * 42);
+      });
+    }
+
+    async function refreshDevice(force = false, isRetry = false) {
+      if (isRefreshingDevice && !isRetry) return;
+      isRefreshingDevice = true;
+
+      const lcdEl = document.getElementById('lcd');
+      const modeEl = document.getElementById('lcd-mode');
+      const cable = document.getElementById('usb-cable');
+      const led = document.getElementById('dev-led');
+      const label = document.getElementById('dev-label');
+
+      let present = wasConnected;
+      if (!present) {
+        try {
+          const pj = await apiPresence();
+          present = !!pj.present;
+        } catch (_) {}
+      }
+
+      if (present) {
+        // Cable plugs in immediately, waiting icon switches to green blinking hourglass while reading
+        cable.classList.add('plugged');
+        led.className = 'led-dot on';
+        label.textContent = 'SYNC';
+        lcdEl.classList.remove('is-waiting');
+        lcdEl.classList.add('is-scanning');
+        modeEl.className = 'lcd-badge lcd-mono busy';
+        modeEl.textContent = 'SYNC';
+      } else {
+        cable.classList.remove('plugged');
+        led.className = 'led-dot off';
+        label.textContent = 'OFFLINE';
+        lcdEl.classList.remove('is-scanning');
+        lcdEl.classList.add('is-waiting');
+      }
+
+      let d;
+      try {
+        d = await apiDevice(force);
+      } catch (_) {
+        lcdEl.classList.remove('is-scanning');
+        isRefreshingDevice = false;
+        return;
+      }
+
+      if (d.initializing) {
+        // Keep cable plugged & green hourglass blinking until full scan succeeds
+        cable.classList.add('plugged');
+        lcdEl.classList.remove('is-waiting');
+        lcdEl.classList.add('is-scanning');
+        setTimeout(() => refreshDevice(true, true), 1200);
+        return;
+      }
+
+      lcdEl.classList.remove('is-scanning');
+      isRefreshingDevice = false;
+      latestDevice = d;
+
+      const bigNum = document.getElementById('lcd-big-num');
+      const bigUnit = document.getElementById('lcd-big-unit');
+      const bar = document.getElementById('seg-bar');
+
+      updateModelBranding(d);
+
+      if (d.connected) {
+        lcdEl.classList.remove('is-waiting');
+        const shouldAnimate = !wasConnected || force;
+        wasConnected = true;
+        cable.classList.add('plugged');
+        led.className = 'led-dot on';
+        label.textContent = `OS ${d.firmware || '2.0.5'}`;
+        bigNum.classList.remove('dim');
+        if (d.capacity_mb) {
+          bigNum.textContent = String(Math.round(d.used_mb));
+          bigUnit.textContent = `/ ${Math.round(d.capacity_mb)} MB · ${d.percent}%`;
+          defaultHoverText = `${d.samples_used || 0} SAMPLES · ${d.free_mb} MB FREE`;
+          if (!isJobRunning) document.getElementById('lcd-hover').textContent = defaultHoverText;
+
+          defaultSubs.all = `${Math.round(d.used_mb)} MB`;
+          defaultSubs.set = `${Math.round(d.used_mb)} MB`;
+          defaultSubs.records = `${wholeNum(d.recordings_mb || 0)} MB`;
+          defaultSubs.delete_records = `FREE ${wholeNum(d.recordings_mb || 0)} MB`;
+        }
+
+        const groups = d.groups || [];
+        const groupsMap = {};
+        for (const g of groups) groupsMap[g.key] = g;
+        latestGroupsMap = groupsMap;
+        const freePct = Math.max(0, 100 - (d.percent || 0));
+
+        if (shouldAnimate) {
+          runBootSequence(groups, groupsMap, d.free_mb || 0, freePct);
+        } else {
+          bar.innerHTML = groups.map(g => {
+            const tip = `${g.label.toUpperCase()}: ${g.mb} MB (${g.count} SAMPLES · ${g.percent}%)`;
+            return `<div class="seg" style="width:${Math.max(g.percent, 0.8)}%;background:${g.color}" title="${tip}" onmouseenter="setHoverReadout('${tip}')" onmouseleave="setHoverReadout()"></div>`;
+          }).join('');
+          renderIcons(true, groupsMap, d.free_mb || 0, freePct);
+        }
+      } else {
+        wasConnected = false;
+        latestGroupsMap = {};
+        selectedGroups.clear();
+        defaultSubs.all = '-- MB';
+        defaultSubs.records = '-- MB';
+        defaultSubs.set = '-- MB';
+        defaultSubs.delete_records = 'FREE -- MB';
+        lcdEl.classList.add('is-waiting');
+        cable.classList.remove('plugged');
+        led.className = 'led-dot off';
+        label.textContent = 'OFFLINE';
+        bigNum.classList.add('dim');
+        bigNum.textContent = '000';
+        bigUnit.textContent = 'NO DEVICE';
+        bar.innerHTML = '';
+        defaultHoverText = 'CONNECT EP DEVICE VIA USB-C AND PRESS USB SYNC';
+        document.getElementById('lcd-hover').textContent = defaultHoverText;
+        renderIcons(false, {}, 0, 0);
+        syncGroupSelectionUI();
+      }
+      pollState();
+    }
+
+    let pendingRestore = null;
+
+    function openRestoreModal(kind, name, targetProj) {
+      pendingRestore = { kind, name, target_project: targetProj || null };
+      let desc = '';
+      if (kind === 'full') {
+        desc = `<strong>Full Backup (${name})</strong>: restores Library samples, Recordings, and Projects to their original slots on your device.`;
+      } else if (kind === 'project') {
+        const pLabel = `P${String(targetProj || 1).padStart(2, '0')}`;
+        desc = `<strong>${name}</strong>: restores patterns, scenes, and settings to <strong>${pLabel}</strong> and uploads its sample WAVs to their original slots.`;
+      } else if (kind === 'records') {
+        desc = `<strong>Recordings (${name})</strong>: writes recordings back to their original sample slots.`;
+      } else {
+        desc = `<strong>Library (${name})</strong>: writes sample library WAVs back to their original slot numbers (001-999).`;
+      }
+      document.getElementById('restore-modal-text').innerHTML = desc;
+      document.getElementById('restore-modal').classList.add('open');
+    }
+
+    function closeRestoreModal() {
+      document.getElementById('restore-modal').classList.remove('open');
+    }
+
+    function confirmRestore() {
+      if (!pendingRestore) return;
+      const req = { ...pendingRestore, confirm: true };
+      closeRestoreModal();
+      closeLogOverlay();
+      startJob('restore', req);
+    }
+
+    async function pickWebBackupFolder() {
+      try {
+        await webEngine.ensureBackupDir();
+        await syncFolderInfo();
+        refreshBackups();
+      } catch (e) {
+        if (e && e.name !== 'AbortError') alert(e.message || 'Could not open backup folder.');
+      }
+    }
+
+    async function refreshBackups() {
+      const b = await apiBackups();
+      document.getElementById('sub-archive').textContent = `R${b.records.length}·P${b.projects.length}·S${b.sets.length}`;
+
+      const rows = [];
+      if (backendMode === 'webmidi' && !webEngine.rootDirHandle) {
+        document.getElementById('restore-list').innerHTML =
+          `<div style="padding:14px 4px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#9e9d97;">
+            <span>Pick your local backup folder to view or restore saved backups.</span>
+            <button class="res-btn" onclick="pickWebBackupFolder()">PICK BACKUP FOLDER</button>
+          </div>`;
+        return;
+      }
+      (b.full || []).forEach(f => {
+        rows.push(`
+          <div class="res-row">
+            <div class="res-info"><span class="res-tag full">FULL</span><span class="res-name">${f.name}</span><span class="res-meta">${f.summary}</span></div>
+            <div class="res-actions"><button class="res-btn" onclick="openRestoreModal('full','${f.name}')">RESTORE</button></div>
+          </div>`);
+      });
+      b.projects.forEach(p => {
+        const pnum = p.project || 1;
+        rows.push(`
+          <div class="res-row">
+            <div class="res-info"><span class="res-tag pro">P0${pnum}</span><span class="res-name" title="${p.name}">${p.name}</span><span class="res-meta">${p.samples}w</span></div>
+            <div class="res-actions"><button class="res-btn" onclick="openRestoreModal('project','${p.name}',${pnum})">RESTORE</button></div>
+          </div>`);
+      });
+      b.records.forEach(x => {
+        rows.push(`
+          <div class="res-row">
+            <div class="res-info"><span class="res-tag rec">REC</span><span class="res-name">${x.name}</span><span class="res-meta">${x.count}w · ${Math.round(x.mb)}M</span></div>
+            <div class="res-actions"><button class="res-btn" onclick="openRestoreModal('records','${x.name}')">RESTORE</button></div>
+          </div>`);
+      });
+      b.sets.forEach(x => {
+        rows.push(`
+          <div class="res-row">
+            <div class="res-info"><span class="res-tag">LIB</span><span class="res-name">${x.name}</span><span class="res-meta">${x.count}w · ${Math.round(x.mb)}M</span></div>
+            <div class="res-actions"><button class="res-btn" onclick="openRestoreModal('set','${x.name}')">RESTORE</button></div>
+          </div>`);
+      });
+      document.getElementById('restore-list').innerHTML = rows.length
+        ? rows.join('')
+        : '<div style="color:#8c8b85;padding:12px 4px;">NO LOCAL BACKUPS YET.</div>';
+    }
+
+    async function pollState() {
+      const s = await apiState();
+      isJobRunning = s.running;
+
+      const deviceReady = Boolean(latestDevice && latestDevice.connected && !latestDevice.initializing);
+      const lockActions = s.running || !deviceReady;
+      document.querySelectorAll('[data-job]').forEach(btn => { btn.disabled = lockActions; });
+      document.getElementById('proj-num').disabled = lockActions;
+      document.getElementById('triggered-only-all').disabled = lockActions;
+      document.getElementById('triggered-only-one').disabled = lockActions;
+      document.querySelectorAll('.res-btn').forEach(btn => { btn.disabled = lockActions; });
+      const upGo = document.getElementById('up-go-btn');
+      if (upGo) upGo.disabled = lockActions || pickedUploadFiles.length === 0;
+
+      let activeInfo = null;
+      for (const [id, info] of Object.entries(s.jobs)) {
+        const sub = document.getElementById('sub-' + id);
+        if (!sub) continue;
+
+        if (info.status === 'running') {
+          sub.textContent = `${info.percent}%`;
+          activeInfo = info;
+        } else if (info.status === 'done') {
+          sub.textContent = 'DONE ✓';
+        } else if (info.status === 'error') {
+          sub.textContent = 'ERROR';
+        } else {
+          sub.textContent = defaultSubs[id] || '';
+        }
+      }
+
+      const lcd = document.getElementById('lcd');
+      const lcdMode = document.getElementById('lcd-mode');
+      if (activeInfo) {
+        closeLogOverlay();
+        lcd.classList.add('is-busy');
+        lcdMode.className = 'lcd-badge lcd-mono busy';
+        lcdMode.textContent = 'BUSY';
+        document.getElementById('busy-pct').textContent = `${activeInfo.percent}%`;
+        document.getElementById('busy-msg').textContent = activeInfo.message;
+        document.getElementById('busy-bar-fill').style.width = `${activeInfo.percent}%`;
+      } else {
+        lcd.classList.remove('is-busy');
+        lcdMode.className = latestDevice?.connected ? 'lcd-badge lcd-mono' : 'lcd-badge lcd-mono dim';
+        lcdMode.textContent = latestDevice?.connected ? 'STORAGE' : 'OFFLINE';
+      }
+
+      const drawer = document.getElementById('drawer-body');
+      const logPart = s.logs && s.logs.length ? 'ACTIVITY LOG:\n' + s.logs.slice(-12).join('\n') : 'ACTIVITY LOG:\nNO ACTIVITY YET.';
+      drawer.textContent = (window._backupSummary ? window._backupSummary + '\n\n' : '') + logPart;
+
+      if (window._wasRunning && !s.running) {
+        refreshBackups();
+        refreshDevice(true);
+      }
+      window._wasRunning = s.running;
+    }
+
+    const BACKUP_JOBS = new Set(['all', 'records', 'projects_all', 'project_one', 'set']);
+
+    async function startJob(jobId, extra = {}) {
+      closeLogOverlay();
+      if (BACKUP_JOBS.has(jobId) && !backupFolderConfigured) {
+        const picked = await chooseBackupFolder();
+        if (!picked) return;
+      }
+      const triggeredOnly = jobId === 'project_one'
+        ? document.getElementById('triggered-only-one').checked
+        : document.getElementById('triggered-only-all').checked;
+      const payload = {
+        job: jobId,
+        triggered_only: triggeredOnly,
+        ...extra,
+      };
+      if (jobId === 'project_one') {
+        payload.project = parseInt(document.getElementById('proj-num').value, 10);
+      }
+      if (jobId === 'set' && selectedGroups.size > 0) {
+        payload.groups = Array.from(selectedGroups);
+      }
+      const res = await apiStart(payload);
+      if (!res.ok) alert(res.error || 'Could not start job');
+      pollState();
+    }
+
+    async function cancelActiveJob() {
+      await apiCancel();
+      pollState();
+    }
+
+    function openDeleteModal() {
+      closeLogOverlay();
+      const dev = (latestDevice?.model_code || 'EP-133').replace('-', '&#8209;');
+      if (selectedGroups.size > 0) {
+        const keys = Array.from(selectedGroups);
+        let totalMb = 0;
+        let totalCount = 0;
+        keys.forEach(k => {
+          const g = latestGroupsMap[k];
+          if (g) { totalMb += g.mb; totalCount += g.count; }
+        });
+        document.getElementById('delete-modal-text').innerHTML =
+          `Permanently delete <strong>${totalCount} samples (${wholeNum(totalMb)} MB)</strong> in <strong>${keys.join(', ')}</strong> from your <span style="white-space:nowrap;">${dev}</span>?`;
+      } else {
+        const count = latestDevice?.recordings_count ?? '?';
+        const mb = latestDevice?.recordings_mb !== undefined ? `${wholeNum(latestDevice.recordings_mb)} MB` : '?';
+        document.getElementById('delete-modal-text').innerHTML =
+          `Permanently delete <strong>${count} user recordings (${mb})</strong> from your <span style="white-space:nowrap;">${dev}</span> to free up storage space?`;
+      }
+      document.getElementById('delete-modal').classList.add('open');
+    }
+
+    function closeDeleteModal() {
+      document.getElementById('delete-modal').classList.remove('open');
+    }
+
+    function confirmDeleteRecords() {
+      closeDeleteModal();
+      const extra = { confirm: true };
+      if (selectedGroups.size > 0) {
+        extra.groups = Array.from(selectedGroups);
+      }
+      startJob('delete_records', extra);
+    }
+
+    // Minimal delayed tooltip (480ms hover) - starts OFF by default; TIPS and FOLDER always show their own tooltip
+    const tipEl = document.getElementById('ko-tip');
+    let tipTimer = null;
+    let tooltipsEnabled = localStorage.getItem('ep133_tips') === 'on';
+    function syncTipSwitch() {
+      document.getElementById('tip-track').classList.toggle('on', tooltipsEnabled);
+    }
+    function toggleTooltips() {
+      tooltipsEnabled = !tooltipsEnabled;
+      localStorage.setItem('ep133_tips', tooltipsEnabled ? 'on' : 'off');
+      syncTipSwitch();
+      if (!tooltipsEnabled) hideTip();
+    }
+    function hideTip() {
+      clearTimeout(tipTimer);
+      tipEl.classList.remove('show');
+    }
+    document.querySelectorAll('[data-tip]').forEach(el => {
+      const alwaysShow = el.getAttribute('data-tip-always') === '1';
+      el.addEventListener('mouseenter', () => {
+        if (!tooltipsEnabled && !alwaysShow) return;
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => {
+          if (!tooltipsEnabled && !alwaysShow) return;
+          const rect = el.getBoundingClientRect();
+          tipEl.textContent = el.getAttribute('data-tip');
+          tipEl.style.left = `${Math.max(10, Math.min(window.innerWidth - 250, rect.left - 8))}px`;
+          tipEl.style.top = `${rect.top}px`;
+          tipEl.classList.add('show');
+        }, alwaysShow ? 280 : 480);
+      });
+      el.addEventListener('mouseleave', hideTip);
+      el.addEventListener('mousedown', hideTip);
+    });
+    syncTipSwitch();
+
+    async function watchUsbPresence() {
+      if (isJobRunning || isRefreshingDevice) return;
+      try {
+        const p = await apiPresence();
+        if (p.busy) return;
+        if (p.present && !wasConnected) {
+          refreshDevice(true);
+        } else if (!p.present && wasConnected) {
+          refreshDevice(true);
+        }
+      } catch (_) {}
+    }
+
+    // Render 1:1 photo-measured 14x12 EP-133 K.O. II speaker grille:
+    // 'C' = closed light-grey corner dimples (4 per corner, 2x2)
+    // 'M' = mid-dark grey outer surround holes
+    // 'O' = deep black open holes over circular speaker driver
+    (function buildSpeakerGrille() {
+      const MAP = [
+        'CCMMMMMMMMMMCC',
+        'CCMMMOOOOMMMCC',
+        'MMMOOOOOOOOMMM',
+        'MMMOOOOOOOOMMM',
+        'MMOOOOOOOOOOMM',
+        'MMOOOOOOOOOOMM',
+        'MMOOOOOOOOOOMM',
+        'MMOOOOOOOOOOMM',
+        'MMMOOOOOOOOMMM',
+        'MMMOOOOOOOOMMM',
+        'CCMMMOOOOMMMCC',
+        'CCMMMMMMMMMMCC',
+      ];
+      const FILL = { C: '#747679', M: '#3a3b3e', O: '#0d0d0f' };
+      const cols = 14, rows = 12, step = 10, r = 3.55;
+      const W = cols * step, H = rows * step;
+      let holes = '';
+      let lips = '';
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const x = col * step + step / 2;
+          const y = row * step + step / 2;
+          const code = MAP[row][col];
+          // Outer molded bottom-right lip highlight + top-left shadow rim
+          lips += `<circle cx="${x + 0.4}" cy="${y + 0.45}" r="${r + 0.15}" fill="rgba(255,255,255,0.28)"/>`;
+          lips += `<circle cx="${x - 0.3}" cy="${y - 0.35}" r="${r + 0.1}" fill="rgba(0,0,0,0.34)"/>`;
+          holes += `<circle cx="${x}" cy="${y}" r="${r - 0.1}" fill="${FILL[code]}"/>`;
+          // Subtle inner crescent shadow on closed light-grey corner dimples
+          if (code === 'C') {
+            holes += `<circle cx="${x + 0.45}" cy="${y + 0.5}" r="${r - 0.35}" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="0.65"/>`;
+          }
+        }
+      }
+      document.getElementById('speaker-grille').innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+          <rect width="${W}" height="${H}" fill="#8e9093"/>
+          ${lips}
+          ${holes}
+        </svg>`;
+    })();
+
+    // Auto-sync version badge with latest GitHub Release tag when published
+    (async function syncReleaseVersion() {
+      try {
+        const r = await fetch('https://api.github.com/repos/gedikberk/ep133-ko2-manager/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+        if (!r.ok) return;
+        const rel = await r.json();
+        if (rel && rel.tag_name) {
+          document.getElementById('app-version').textContent = rel.tag_name;
+        }
+      } catch (_) {}
+    })();
+
+    renderIcons(false, {}, 0, 0);
+    syncFolderInfo();
+    refreshDevice();
+    refreshBackups();
+    setInterval(pollState, 1000);
+    setInterval(watchUsbPresence, 2500);
+  </script>
+</body>
+</html>

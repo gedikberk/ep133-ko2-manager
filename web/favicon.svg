@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    .mark { fill: #141415; }
+    @media (prefers-color-scheme: dark) {
+      .mark { fill: #f4f4f0; }
+    }
+  </style>
+  <!-- Slotted screw tilted 30deg down-right -->
+  <g class="mark" transform="translate(18.5 34) rotate(30)">
+    <rect x="-12" y="-12.5" width="9" height="9.5"/>
+    <rect x="-12" y="3" width="9" height="9.5"/>
+    <rect x="-7.5" y="-12.5" width="4.5" height="25"/>
+    <rect x="-5" y="-5" width="20.5" height="10" rx="5"/>
+  </g>
+  <!-- Flat-top hexagon nut with transparent circular cutout -->
+  <path class="mark" fill-rule="evenodd" d="M 61.5 33 L 53.75 46.42 L 38.25 46.42 L 30.5 33 L 38.25 19.58 L 53.75 19.58 Z M 52.3 33 A 6.3 6.3 0 1 0 39.7 33 A 6.3 6.3 0 1 0 52.3 33 Z"/>
+</svg>

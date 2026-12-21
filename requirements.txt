@@ -1,0 +1,3 @@
+python-rtmidi>=1.5.8
+mido>=1.3.3
+ep133-krate @ https://github.com/icherniukh/ep133-krate/archive/refs/heads/main.tar.gz

@@ -1,0 +1,18 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+
+# User audio backups, samples, and device catalogs (never commit personal audio!)
+archive/
+projects/
+library/
+inbox/
+catalog.json
+catalog_raw.json
+config.json
+
+# Cloned third-party helper repo (installed automatically by start.sh)
+scripts/ep-series-sysex/
