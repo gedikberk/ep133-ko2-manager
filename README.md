@@ -3,7 +3,7 @@
 ![EP-133 K.O. II Manager](assets/screenshot-main.png)
 
 <p align="center">
-  <a href="https://gedikberk.github.io/ep133-ko2-manager/"><img src="https://img.shields.io/badge/-OPEN_WEB_APP-ff4800?style=for-the-badge" alt="Open Web App" /></a>
+  <a href="https://gedikberk.github.io/ep133-ko2-manager/" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/badge/-OPEN_WEB_APP-ff4800?style=for-the-badge" alt="Open Web App" /></a>
 </p>
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/-MIT_License-747578?style=flat-square" alt="MIT License" /></a>
